@@ -38,6 +38,8 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+   <!-- Supabase JS v2 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <style>
     body {
@@ -370,14 +372,30 @@ create table public.submissions (
   submitted_at timestamptz default now()
 );`;
 
+     // =========================================================================
+    // 2. SUPABASE CONNECTION & APPLICATION STATE
     // =========================================================================
-    // 2. IN-MEMORY APPLICATION STATE
-    // =========================================================================
+    const SUPABASE_URL = 'https://cuqayyadphvelwynpczm.supabase.co';
+    const SUPABASE_PUBLISHABLE_KEY = 'DAN_PUBLISHABLE_KEY_CUA_BAN_VAO_DAY';
+    const sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+    const SESSION_STORAGE_KEY = 'lah_lab_session_token';
+
+    function getSessionToken() {
+      return localStorage.getItem(SESSION_STORAGE_KEY);
+    }
+
+    async function callRpc(fnName, params = {}) {
+      const { data, error } = await sbClient.rpc(fnName, params);
+      if (error) throw error;
+      return data;
+    }
+
     const STATE = {
-      currentUserId: null, // Mặc định mở màn hình đăng nhập khi triển khai lên GitHub
+      currentUser: null,
+      currentUserId: null,
       darkMode: false,
-      users: JSON.parse(JSON.stringify(DEFAULT_USERS)),
-      exams: JSON.parse(JSON.stringify(SAMPLE_EXAMS)),
+      users: [],
+      exams: [],
       submissions: []
     };
 
@@ -515,9 +533,8 @@ create table public.submissions (
     }
 
     function getCurrentUser() {
-      return STATE.users.find(u => u.id === STATE.currentUserId) || null;
+      return STATE.currentUser;
     }
-
     function applyTheme() {
       const html = document.documentElement;
       if (STATE.darkMode) html.classList.add('dark');
@@ -831,16 +848,88 @@ create table public.submissions (
       if (user) showToast(`Đã chuyển sang tài khoản: ${user.name}`, 'info');
     }
 
-    function handleLoginSubmit(e) {
+     async function loadBootstrapFromSupabase() {
+      const token = getSessionToken();
+      if (!token) {
+        STATE.currentUser = null;
+        STATE.currentUserId = null;
+        renderApp();
+        return false;
+      }
+      try {
+        const data = await callRpc('lah_get_bootstrap', { p_token: token });
+        STATE.currentUser = data.user;
+        STATE.currentUserId = data.user.id;
+        STATE.users = [data.user, ...(data.students || [])];
+        STATE.exams = data.exams || [];
+        STATE.submissions = data.submissions || [];
+
+        if (data.user.role === 'student') {
+          const gradeCur = CURRICULUM[data.user.grade] || [];
+          const hasLesson = gradeCur.some(ch => ch.lessons.some(ls => ls.id === UI.selectedLessonId));
+          if (!hasLesson) {
+            UI.selectedLessonId = data.user.grade === 11 ? '11-1' : (gradeCur[0]?.lessons[0]?.id || null);
+          }
+        }
+        renderApp();
+        return true;
+      } catch (err) {
+        console.warn('Phiên đăng nhập hết hạn hoặc lỗi:', err);
+        localStorage.removeItem(SESSION_STORAGE_KEY);
+        STATE.currentUser = null;
+        STATE.currentUserId = null;
+        renderApp();
+        return false;
+      }
+    }
+
+    async function handleLoginSubmit(e) {
       e.preventDefault();
       const username = document.getElementById('login-user').value.trim();
       const password = document.getElementById('login-pass').value.trim();
-      const found = STATE.users.find(u => u.username.toLowerCase() === username.toLowerCase() && u.password === password);
-      if (!found) {
-        showToast('Sai tên đăng nhập hoặc mật khẩu. Vui lòng kiểm tra lại!', 'error');
-        return;
+      const submitBtn = e.target.querySelector('button[type="submit"]');
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Đang đăng nhập...';
       }
-      switchDemoUser(found.id);
+      try {
+        const res = await callRpc('lah_login', {
+          p_username: username,
+          p_password: password
+        });
+        localStorage.setItem(SESSION_STORAGE_KEY, res.token);
+        UI.studentTab = 'theory';
+        UI.activeExamId = null;
+        const ok = await loadBootstrapFromSupabase();
+        if (ok) showToast(`Xin chào, ${res.user.name}!`, 'success');
+      } catch (err) {
+        const msg = String(err?.message || '');
+        if (msg.includes('INVALID_CREDENTIALS')) {
+          showToast('Sai tên đăng nhập hoặc mật khẩu!', 'error');
+        } else {
+          showToast('Lỗi kết nối Supabase: ' + msg, 'error');
+        }
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Đăng nhập';
+        }
+      }
+    }
+
+    async function logoutUser() {
+      stopExamTimer();
+      const token = getSessionToken();
+      localStorage.removeItem(SESSION_STORAGE_KEY);
+      UI.activeExamId = null;
+      STATE.currentUser = null;
+      STATE.currentUserId = null;
+      STATE.users = [];
+      STATE.exams = [];
+      STATE.submissions = [];
+      renderApp();
+      if (token) {
+        try { await callRpc('lah_logout', { p_token: token }); } catch (_) {}
+      }
     }
 
     function logoutUser() {
@@ -5240,11 +5329,11 @@ create table public.submissions (
       return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
     }
 
-    function exitExamRoom() {
+    async function exitExamRoom() {
       stopExamTimer();
       UI.activeExamId = null;
       UI.studentTab = 'exams';
-      renderApp();
+      await loadBootstrapFromSupabase();
     }
 
     function setPart1Answer(qId, optIdx) {
@@ -5312,31 +5401,40 @@ create table public.submissions (
       }
     }
 
-    function submitActiveExam() {
+    async function submitActiveExam() {
       const exam = STATE.exams.find(e => e.id === UI.activeExamId);
       const user = getCurrentUser();
       if (!exam || !user) return;
       stopExamTimer();
-      const result = calculateExamScore(exam, UI.examAnswers);
-      UI.lastSubmissionResult = result;
-      UI.examMode = 'review';
+      showToast('Đang chấm bài và lưu điểm...', 'info');
+      try {
+        const res = await callRpc('lah_submit_exam', {
+          p_token: getSessionToken(),
+          p_exam_id: exam.id,
+          p_answers: UI.examAnswers
+        });
 
-      const now = new Date();
-      const timeStr = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-      STATE.submissions.unshift({
-        id: 'sub-' + Date.now(),
-        studentId: user.id,
-        studentName: user.name,
-        grade: user.grade,
-        examId: exam.id,
-        examTitle: exam.title,
-        score: result.score,
-        maxScore: result.maxScore,
-        submittedAt: timeStr
-      });
+        // Cập nhật đề đầy đủ (có đáp án & lời giải) để học sinh xem lại sau khi nộp
+        const idx = STATE.exams.findIndex(e => e.id === exam.id);
+        if (idx >= 0 && res.fullExam) {
+          STATE.exams[idx] = res.fullExam;
+        }
 
-      showToast(`Đã nộp bài! Điểm của bạn: ${result.score} / ${result.maxScore}`, 'success');
-      renderApp();
+        UI.lastSubmissionResult = {
+          score: res.score,
+          maxScore: res.maxScore,
+          details: res.details
+        };
+        UI.examMode = 'review';
+        if (res.submission) {
+          STATE.submissions.unshift(res.submission);
+        }
+
+        showToast(`Đã nộp bài! Điểm của bạn: ${res.score} / ${res.maxScore}`, 'success');
+        renderApp();
+      } catch (err) {
+        showToast('Không thể nộp bài: ' + (err?.message || 'Lỗi máy chủ'), 'error');
+      }
     }
 
     function renderWaveSvgGraph() {
@@ -5649,17 +5747,23 @@ create table public.submissions (
       }
     }
 
-    function deleteExamById(examId) {
-      const idx = STATE.exams.findIndex(e => e.id === examId);
-      if (idx < 0) return;
-      STATE.exams.splice(idx, 1);
-      STATE.users.forEach(u => {
-        if (Array.isArray(u.assignedExams)) {
-          u.assignedExams = u.assignedExams.filter(id => id !== examId);
-        }
-      });
-      showToast(`Đã xóa đề thi ${examId} khỏi hệ thống.`, 'info');
-      renderApp();
+    async function deleteExamById(examId) {
+      try {
+        await callRpc('lah_admin_delete_exam', {
+          p_token: getSessionToken(),
+          p_exam_id: examId
+        });
+        STATE.exams = STATE.exams.filter(e => e.id !== examId);
+        STATE.users.forEach(u => {
+          if (Array.isArray(u.assignedExams)) {
+            u.assignedExams = u.assignedExams.filter(id => id !== examId);
+          }
+        });
+        showToast(`Đã xóa đề thi ${examId} khỏi Supabase.`, 'info');
+        renderApp();
+      } catch (err) {
+        showToast('Lỗi xóa đề: ' + (err?.message || ''), 'error');
+      }
     }
 
     function openConfirmDeleteExamModal(examId) {
@@ -5722,7 +5826,7 @@ create table public.submissions (
       }
     }
 
-    function handleCreateStudentSubmit(e) {
+    async function handleCreateStudentSubmit(e) {
       e.preventDefault();
       const name = document.getElementById('new-stu-name')?.value.trim() || '';
       const username = document.getElementById('new-stu-username')?.value.trim() || '';
@@ -5737,33 +5841,30 @@ create table public.submissions (
         showToast('Tên đăng nhập không được chứa dấu cách!', 'warning');
         return;
       }
-      const duplicate = STATE.users.some(u => u.username.toLowerCase() === username.toLowerCase());
-      if (duplicate) {
-        showToast(`Tên đăng nhập "${username}" đã tồn tại, hãy chọn tên khác!`, 'error');
-        return;
-      }
-      if (![10, 11, 12].includes(grade)) {
-        showToast('Vui lòng chọn khối lớp hợp lệ (10, 11 hoặc 12)!', 'warning');
-        return;
-      }
 
-      const newStudent = {
-        id: 'hs-' + Date.now(),
-        username,
-        password,
-        name,
-        role: 'student',
-        grade,
-        assignedExams: []
-      };
-
-      STATE.users.push(newStudent);
-      UI.adminGradeFilter = 'all';
-      showToast(`Đã tạo tài khoản cho ${name} (Khối ${grade})!`, 'success');
-      renderApp();
-      requestAnimationFrame(() => {
-        document.getElementById('new-stu-name')?.focus();
-      });
+      try {
+        const newStudent = await callRpc('lah_admin_create_student', {
+          p_token: getSessionToken(),
+          p_name: name,
+          p_username: username,
+          p_password: password,
+          p_grade: grade
+        });
+        STATE.users.splice(1, 0, newStudent);
+        UI.adminGradeFilter = 'all';
+        showToast(`Đã lưu tài khoản cho ${name} (Khối ${grade})!`, 'success');
+        renderApp();
+        requestAnimationFrame(() => {
+          document.getElementById('new-stu-name')?.focus();
+        });
+      } catch (err) {
+        const msg = String(err?.message || '');
+        if (msg.includes('USERNAME_EXISTS')) {
+          showToast(`Tên đăng nhập "${username}" đã tồn tại!`, 'error');
+        } else {
+          showToast('Lỗi tạo tài khoản: ' + msg, 'error');
+        }
+      }
     }
 
     function openConfirmDeleteStudentModal(studentId) {
@@ -5788,14 +5889,22 @@ create table public.submissions (
       `;
     }
 
-    function deleteStudentAccount(studentId) {
-      const idx = STATE.users.findIndex(u => u.id === studentId && u.role === 'student');
-      if (idx < 0) return;
-      const removed = STATE.users[idx];
-      STATE.users.splice(idx, 1);
-      showToast(`Đã xóa tài khoản: ${removed.name}`, 'info');
-      renderApp();
+    async function deleteStudentAccount(studentId) {
+      const stu = STATE.users.find(u => u.id === studentId && u.role === 'student');
+      if (!stu) return;
+      try {
+        await callRpc('lah_admin_delete_student', {
+          p_token: getSessionToken(),
+          p_student_id: studentId
+        });
+        STATE.users = STATE.users.filter(u => u.id !== studentId);
+        showToast(`Đã xóa tài khoản: ${stu.name}`, 'info');
+        renderApp();
+      } catch (err) {
+        showToast('Lỗi xóa học sinh: ' + (err?.message || ''), 'error');
+      }
     }
+
 
     function copyStudentCredentials(studentId) {
       const stu = STATE.users.find(u => u.id === studentId && u.role === 'student');
@@ -5804,20 +5913,30 @@ create table public.submissions (
       copyTextToClipboard(credText, `Đã sao chép tài khoản & mật khẩu của ${stu.name}!`);
     }
 
-    function toggleAssignExam(studentId, examId) {
+    async function toggleAssignExam(studentId, examId) {
       const stu = STATE.users.find(u => u.id === studentId);
       if (!stu) return;
-      if (stu.assignedExams.includes(examId)) {
-        stu.assignedExams = stu.assignedExams.filter(id => id !== examId);
-        showToast(`Đã thu hồi đề ${examId} khỏi ${stu.name}`, 'info');
-      } else {
-        stu.assignedExams.push(examId);
-        showToast(`Đã giao đề ${examId} cho ${stu.name}`, 'success');
+      try {
+        const res = await callRpc('lah_admin_toggle_assignment', {
+          p_token: getSessionToken(),
+          p_student_id: studentId,
+          p_exam_id: examId
+        });
+        if (res.assigned) {
+          if (!stu.assignedExams.includes(examId)) stu.assignedExams.push(examId);
+          showToast(`Đã giao đề ${examId} cho ${stu.name}`, 'success');
+        } else {
+          stu.assignedExams = stu.assignedExams.filter(id => id !== examId);
+          showToast(`Đã thu hồi đề ${examId} khỏi ${stu.name}`, 'info');
+        }
+        renderApp();
+      } catch (err) {
+        showToast('Lỗi cập nhật giao đề: ' + (err?.message || ''), 'error');
       }
-      renderApp();
     }
 
-    function handleImportExamJson() {
+
+     async function handleImportExamJson() {
       const raw = document.getElementById('json-import-area')?.value?.trim();
       if (!raw) {
         showToast('Vui lòng dán nội dung JSON đề thi trước khi nhập.', 'warning');
@@ -5831,14 +5950,20 @@ create table public.submissions (
         parsed.part1 = parsed.part1 || [];
         parsed.part2 = parsed.part2 || [];
         parsed.part3 = parsed.part3 || [];
+
+        await callRpc('lah_admin_upsert_exam', {
+          p_token: getSessionToken(),
+          p_exam: parsed
+        });
+
         const existingIdx = STATE.exams.findIndex(e => e.id === parsed.id);
         if (existingIdx >= 0) STATE.exams[existingIdx] = parsed;
         else STATE.exams.unshift(parsed);
-        showToast(`Đã nhập thành công đề thi: ${parsed.id}`, 'success');
+        showToast(`Đã lưu đề thi ${parsed.id} lên Supabase!`, 'success');
         UI.adminTab = 'students';
         renderApp();
       } catch (err) {
-        showToast('Lỗi định dạng JSON: ' + err.message, 'error');
+        showToast('Lỗi nhập đề: ' + (err?.message || ''), 'error');
       }
     }
 
@@ -5878,6 +6003,7 @@ create table public.submissions (
             <button onclick="setAdminTab('import')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition ${UI.adminTab === 'import' ? 'bg-blue-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'}">📥 Prompt AI & Nhập đề JSON</button>
             <button onclick="setAdminTab('analytics')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition ${UI.adminTab === 'analytics' ? 'bg-blue-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'}">📊 Bảng điểm</button>
             <button onclick="setAdminTab('supabase')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition ${UI.adminTab === 'supabase' ? 'bg-blue-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'}">🗄️ SQL Supabase</button>
+            <button onclick="openChangeAdminPasswordModal()" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-900/30 transition">🔐 Đổi MK Admin</button>
           </div>
 
           ${UI.adminTab === 'students' ? `
@@ -6123,13 +6249,64 @@ create table public.submissions (
       `;
     }
 
+    function openChangeAdminPasswordModal() {
+      const root = document.getElementById('modal-root');
+      if (!root) return;
+      root.innerHTML = `
+        <div onclick="closeModal()" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div onclick="event.stopPropagation()" class="w-full max-w-sm bg-white dark:bg-[#1a1f28] rounded-2xl border border-slate-200 dark:border-[#2a3140] shadow-xl p-6 space-y-4">
+            <h3 class="font-bold text-base text-slate-900 dark:text-white">🔐 Đổi mật khẩu Admin</h3>
+            <form onsubmit="handleChangeAdminPassword(event)" class="space-y-3">
+              <div>
+                <label class="block text-xs font-semibold mb-1">Mật khẩu hiện tại</label>
+                <input id="adm-old-pass" type="password" required class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-sm outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold mb-1">Mật khẩu mới (tối thiểu 4 ký tự)</label>
+                <input id="adm-new-pass" type="password" minlength="4" required class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-sm outline-none" />
+              </div>
+              <div class="flex gap-2 pt-1">
+                <button type="button" onclick="closeModal()" class="flex-1 py-2 rounded-xl border border-slate-200 dark:border-slate-600 text-xs font-semibold">Hủy</button>
+                <button type="submit" class="flex-1 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">Cập nhật</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      `;
+    }
+
+    async function handleChangeAdminPassword(e) {
+      e.preventDefault();
+      const oldPass = document.getElementById('adm-old-pass')?.value || '';
+      const newPass = document.getElementById('adm-new-pass')?.value || '';
+      try {
+        await callRpc('lah_admin_change_password', {
+          p_token: getSessionToken(),
+          p_old_password: oldPass,
+          p_new_password: newPass
+        });
+        closeModal();
+        showToast('Đổi mật khẩu Admin thành công!', 'success');
+      } catch (err) {
+        const msg = String(err?.message || '');
+        if (msg.includes('WRONG_OLD_PASSWORD')) showToast('Mật khẩu hiện tại không đúng!', 'error');
+        else if (msg.includes('WEAK_PASSWORD')) showToast('Mật khẩu mới phải từ 4 ký tự trở lên!', 'warning');
+        else showToast('Lỗi đổi mật khẩu: ' + msg, 'error');
+      }
+    }
+
     // =========================================================================
     // 11. BOOTSTRAP
     // =========================================================================
-    function bootApp() {
+    async function bootApp() {
       applyTheme();
-      renderApp();
+      if (getSessionToken()) {
+        await loadBootstrapFromSupabase();
+      } else {
+        renderApp();
+      }
     }
+
 
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', bootApp);
