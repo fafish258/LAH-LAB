@@ -5993,6 +5993,104 @@ create table public.submissions (
       }
     }
 
+    function openAdminExamDetailModal(examId) {
+      const ex = STATE.exams.find(e => e.id === examId);
+      if (!ex) return;
+      const root = document.getElementById('modal-root');
+      if (!root) return;
+
+      const letters = ['A', 'B', 'C', 'D'];
+      const gradeStudents = STATE.users.filter(u => u.role === 'student' && u.grade === ex.grade);
+
+      root.innerHTML = `
+        <div onclick="closeModal()" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+          <div onclick="event.stopPropagation()" class="w-full max-w-4xl max-h-[90vh] flex flex-col bg-white dark:bg-[#1a1f28] rounded-2xl border border-slate-200 dark:border-[#2a3140] shadow-2xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 dark:border-[#2a3140] flex items-center justify-between gap-3 bg-slate-50/70 dark:bg-[#151922]">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-bold px-2 py-0.5 rounded bg-blue-100 dark:bg-sky-500/20 text-blue-700 dark:text-sky-300 font-mono">${escapeHtml(ex.id)}</span>
+                  <span class="text-xs text-slate-500 dark:text-slate-400">Khối ${ex.grade} • ${ex.durationMinutes} phút</span>
+                </div>
+                <h3 class="font-bold text-base text-slate-900 dark:text-white truncate mt-1">${escapeHtml(ex.title)}</h3>
+              </div>
+              <button onclick="closeModal()" class="w-8 h-8 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 font-bold shrink-0">✕</button>
+            </div>
+
+            <div class="flex-1 overflow-y-auto p-5 space-y-5 text-sm">
+              <!-- Học sinh được giao đề này -->
+              <div class="p-4 rounded-xl bg-blue-50/60 dark:bg-[#151922] border border-blue-100 dark:border-[#2a3140]">
+                <div class="text-xs font-bold uppercase tracking-wider text-blue-700 dark:text-sky-400 mb-2">
+                  👥 Học sinh Khối ${ex.grade} được giao đề này (bấm để bật/tắt):
+                </div>
+                ${gradeStudents.length === 0 ? `
+                  <div class="text-xs text-slate-500">Chưa có học sinh nào thuộc Khối \${ex.grade}.</div>
+                ` : `
+                  <div class="flex flex-wrap gap-2">
+                    \${gradeStudents.map(stu => {
+                      const assigned = (stu.assignedExams || []).includes(ex.id);
+                      return `
+                        <button type="button" onclick="toggleAssignExamFromModal('${stu.id}', '${escapeHtml(ex.id)}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${assigned ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-white dark:bg-[#1e2430] border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-blue-400'}">
+                          ${assigned ? '✓ ' : '+ '}${escapeHtml(stu.name)} (${escapeHtml(stu.username)})
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+                `}
+              </div>
+
+              <!-- Nội dung đề & Đáp án -->
+              <div class="space-y-4">
+                <div class="font-extrabold text-xs uppercase text-blue-700 dark:text-sky-400">Phần I. Trắc nghiệm nhiều lựa chọn (${(ex.part1 || []).length} câu)</div>
+                ${(ex.part1 || []).map((q, i) => `
+                  <div class="p-4 rounded-xl border border-slate-200 dark:border-[#2a3140] bg-slate-50/40 dark:bg-[#151922] space-y-2">
+                    <div class="font-semibold text-slate-900 dark:text-white">Câu \${i + 1}. ${q.question}</div>${q.svgGraph ? renderWaveSvgGraph() : ''}
+                    \${q.imageUrl ? `<img src="${escapeHtml(q.imageUrl)}" onerror="this.style.display='none'" class="max-h-52 rounded-lg border border-slate-200 bg-white p-1" />` : ''}
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
+                      \${(q.options || []).map((opt, oi) => `
+                        <div class="px-2.5 py-1.5 rounded-lg ${oi === q.answer ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 font-bold border border-emerald-300 dark:border-emerald-700' : 'text-slate-600 dark:text-slate-300'}">
+                          ${letters[oi]}. ${opt}
+                        </div>
+                      `).join('')}
+                    </div>
+                    \${q.explanation ? `<div class="text-xs text-slate-500 dark:text-slate-400 pt-1"><strong>Giải thích:</strong> ${q.explanation}</div>` : ''}
+                  </div>
+                `).join('')}
+
+                <div class="font-extrabold text-xs uppercase text-teal-700 dark:text-teal-400 pt-2">Phần II. Đúng / Sai (${(ex.part2 || []).length} câu)</div>
+                ${(ex.part2 || []).map((q, i) => `
+                  <div class="p-4 rounded-xl border border-slate-200 dark:border-[#2a3140] bg-slate-50/40 dark:bg-[#151922] space-y-2">
+                    <div class="font-semibold text-slate-900 dark:text-white">Câu \${i + 1}. ${q.question}</div>${q.imageUrl ? `<img src="${escapeHtml(q.imageUrl)}" onerror="this.style.display='none'" class="max-h-52 rounded-lg border border-slate-200 bg-white p-1" />` : ''}
+                    <div class="space-y-1 text-xs">
+                      \${(q.statements || []).map(st => `
+                        <div class="flex items-center justify-between gap-2 py-1 px-2 rounded bg-white dark:bg-[#1a1f28]">
+                          <span><strong>${st.key})</strong> ${st.text}</span>
+                          <span class="shrink-0 font-bold ${st.answer ? 'text-emerald-600' : 'text-rose-600'}">${st.answer ? 'Đúng' : 'Sai'}</span>
+                        </div>
+                      `).join('')}
+                    </div>
+                    \${q.explanation ? `<div class="text-xs text-slate-500 dark:text-slate-400 pt-1"><strong>Giải thích:</strong> ${q.explanation}</div>` : ''}
+                  </div>
+                `).join('')}
+
+                <div class="font-extrabold text-xs uppercase text-indigo-700 dark:text-indigo-400 pt-2">Phần III. Trả lời ngắn (${(ex.part3 || []).length} câu)</div>
+                ${(ex.part3 || []).map((q, i) => `
+                  <div class="p-4 rounded-xl border border-slate-200 dark:border-[#2a3140] bg-slate-50/40 dark:bg-[#151922] space-y-1.5">
+                    <div class="font-semibold text-slate-900 dark:text-white">Câu \${i + 1}. ${q.question}</div>${q.imageUrl ? `<img src="${escapeHtml(q.imageUrl)}" onerror="this.style.display='none'" class="max-h-52 rounded-lg border border-slate-200 bg-white p-1" />` : ''}
+                    <div class="text-xs font-bold text-emerald-600 dark:text-emerald-400">Đáp án: \${escapeHtml(q.answer)} ${escapeHtml(q.unit \vert{}\vert{} '')}</div>${q.explanation ? `<div class="text-xs text-slate-500 dark:text-slate-400"><strong>Giải thích:</strong> ${q.explanation}</div>` : ''}
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      renderKaTeX(root);
+    }
+
+    async function toggleAssignExamFromModal(studentId, examId) {
+      await toggleAssignExam(studentId, examId);
+      openAdminExamDetailModal(examId);
+    }
     function renderAdminDashboard(user) {
       const allStudents = STATE.users.filter(u => u.role === 'student');
       const searchQ = (UI.adminStudentSearch || '').trim().toLowerCase();
@@ -6009,11 +6107,11 @@ create table public.submissions (
         <div class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
           <div class="flex flex-wrap gap-2 bg-white dark:bg-slate-800 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm w-fit">
             <button onclick="setAdminTab('students')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition ${UI.adminTab === 'students' ? 'bg-blue-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'}">👥 Học sinh & Giao đề</button>
-            <button onclick="setAdminTab('import')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition ${UI.adminTab === 'import' ? 'bg-blue-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'}">📥 Prompt AI & Nhập đề JSON</button>
+            <button onclick="setAdminTab('exams')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition ${UI.adminTab === 'exams' ? 'bg-blue-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'}">📚 Danh sách đề thi (${STATE.exams.length})</button>
+            <button onclick="setAdminTab('import')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition ${UI.adminTab === 'import' ? 'bg-blue-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'}">📥 Nhập đề JSON</button>
             <button onclick="setAdminTab('analytics')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition ${UI.adminTab === 'analytics' ? 'bg-blue-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'}">📊 Bảng điểm</button>
             <button onclick="setAdminTab('supabase')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition ${UI.adminTab === 'supabase' ? 'bg-blue-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'}">🗄️ SQL Supabase</button>
             <button onclick="openChangeAdminPasswordModal()" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-900/30 transition">🔐 Đổi MK Admin</button>
-          </div>
 
           ${UI.adminTab === 'students' ? `
             <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
@@ -6121,6 +6219,76 @@ create table public.submissions (
             </div>
           ` : ''}
 
+           ${UI.adminTab === 'exams' ? `
+            <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+              <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 class="font-bold text-slate-900 dark:text-white">Danh sách đề thi & Tình trạng giao đề</h2>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Bấm "👁️ Xem đề & Giao bài" để xem nội dung, đáp án và danh sách học sinh được giao từng đề.</p>
+                </div>
+                <button type="button" onclick="setAdminTab('import')" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition">
+                  + Nhập đề mới
+                </button>
+              </div>
+
+              ${STATE.exams.length === 0 ? `
+                <div class="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
+                  Chưa có đề thi nào. Hãy chuyển sang tab <strong>📥 Nhập đề JSON</strong> để thêm đề.
+                </div>
+              ` : `
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 p-5">
+                  ${STATE.exams.map(ex => {
+                    const assignedStudents = allStudents.filter(stu => (stu.assignedExams || []).includes(ex.id));
+                    const subCount = STATE.submissions.filter(s => s.examId === ex.id).length;
+                    return `
+                      <div class="p-5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/40 flex flex-col justify-between gap-4 hover:border-blue-300 dark:hover:border-sky-600 transition">
+                        <div class="space-y-2.5">
+                          <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-sky-300 font-mono">${escapeHtml(ex.id)}</span>
+                            <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Khối ${ex.grade} • ⏱ ${ex.durationMinutes} phút</span>
+                          </div>
+                          <h3 class="font-bold text-base text-slate-900 dark:text-white leading-snug">${escapeHtml(ex.title)}</h3>
+                          <div class="flex flex-wrap gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+                            <span class="px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">TN: ${(ex.part1 || []).length}</span>
+                            <span class="px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">Đ/S: ${(ex.part2 || []).length}</span>
+                            <span class="px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">TLN: ${(ex.part3 || []).length}</span>
+                            <span class="px-2 py-0.5 rounded bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300 font-semibold">${subCount} lượt nộp</span>
+                          </div>
+
+                          <div class="pt-1">
+                            <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">
+                              Đã giao cho (${assignedStudents.length} học sinh):
+                            </div>
+                            ${assignedStudents.length === 0 ? `
+                              <span class="text-xs italic text-slate-400">Chưa giao cho học sinh nào</span>
+                            ` : `
+                              <div class="flex flex-wrap gap-1.5">
+                                ${assignedStudents.map(stu => `
+                                  <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                                    ${escapeHtml(stu.name)}
+                                  </span>
+                                `).join('')}
+                              </div>
+                            `}
+                          </div>
+                        </div>
+
+                        <div class="flex items-center gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
+                          <button type="button" onclick="openAdminExamDetailModal('${escapeHtml(ex.id)}')" class="flex-1 py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition">
+                            👁️ Xem đề & Giao bài
+                          </button>
+                          <button type="button" onclick="openConfirmDeleteExamModal('${escapeHtml(ex.id)}')" title="Xóa đề" class="py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-500 hover:text-rose-600 hover:border-rose-200 transition">
+                            🗑️
+                          </button>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              `}
+            </div>
+          ` : ''}
+
           ${UI.adminTab === 'import' ? `
             <div class="space-y-5">
               <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -6178,7 +6346,7 @@ create table public.submissions (
             </div>
           ` : ''}
 
-          ${UI.adminTab === 'analytics' ? `
+                   ${UI.adminTab === 'analytics' ? `
             <div class="space-y-4">
               <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
                 <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 shadow-sm">
@@ -6201,44 +6369,101 @@ create table public.submissions (
 
               <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
                 <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2">
-                  <h3 class="font-bold text-slate-900 dark:text-white">Lịch sử nộp bài & Kết quả học sinh</h3>
+                  <div>
+                    <h3 class="font-bold text-slate-900 dark:text-white">Bảng điểm chi tiết theo từng học sinh</h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Thống kê số bài đã làm, điểm trung bình và lịch sử từng lần nộp của mỗi học sinh.</p>
+                  </div>
                   <button type="button" onclick="exportSubmissionsCSV()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition">
                     📥 Xuất bảng điểm (CSV / Excel)
                   </button>
                 </div>
-                <div class="overflow-x-auto">
-                  <table class="w-full text-left text-sm">
-                    <thead class="bg-slate-50 dark:bg-slate-900/60 text-xs uppercase text-slate-500 dark:text-slate-400">
-                      <tr>
-                        <th class="px-5 py-3">Học sinh</th>
-                        <th class="px-5 py-3">Khối</th>
-                        <th class="px-5 py-3">Mã đề</th>
-                        <th class="px-5 py-3">Điểm số</th>
-                        <th class="px-5 py-3">Thời gian nộp</th>
-                      </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100 dark:divide-slate-700">
-                      ${STATE.submissions.length === 0 ? `
-                        <tr>
-                          <td colspan="5" class="px-5 py-8 text-center text-sm text-slate-500 dark:text-slate-400">
-                            Chưa có lượt nộp bài nào.
-                          </td>
-                        </tr>
-                      ` : STATE.submissions.map(s => `
-                        <tr>
-                          <td class="px-5 py-3.5 font-semibold text-slate-900 dark:text-white">${escapeHtml(s.studentName)}</td>
-                          <td class="px-5 py-3.5">Lớp ${s.grade}</td>
-                          <td class="px-5 py-3.5 font-mono text-xs">${escapeHtml(s.examId)}</td>
-                          <td class="px-5 py-3.5 font-bold text-emerald-600 dark:text-emerald-400">${s.score} / ${s.maxScore}</td>
-                          <td class="px-5 py-3.5 text-xs text-slate-500">${escapeHtml(s.submittedAt)}</td>
-                        </tr>
-                      `).join('')}
-                    </tbody>
-                  </table>
-                </div>
+
+                ${allStudents.length === 0 ? `
+                  <div class="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
+                    Chưa có học sinh nào trong hệ thống.
+                  </div>
+                ` : `
+                  <div class="divide-y divide-slate-100 dark:divide-slate-700">
+                    ${allStudents.map(stu => {
+                      const stuSubs = STATE.submissions.filter(s => s.studentId === stu.id);
+                      const avg10 = stuSubs.length > 0
+                        ? (stuSubs.reduce((acc, s) => acc + (s.maxScore ? (s.score / s.maxScore) * 10 : 0), 0) / stuSubs.length).toFixed(2)
+                        : null;
+                      const bestSub = stuSubs.length > 0
+                        ? stuSubs.reduce((best, cur) => ((cur.score / (cur.maxScore || 1)) > (best.score / (best.maxScore || 1)) ? cur : best), stuSubs[0])
+                        : null;
+
+                      return `
+                        <div class="p-5 space-y-3">
+                          <div class="flex flex-wrap items-center justify-between gap-3">
+                            <div class="flex items-center gap-2.5">
+                              <span class="w-9 h-9 rounded-full bg-blue-600 text-white font-bold text-sm flex items-center justify-center shrink-0">
+                                ${escapeHtml((stu.name || 'H').charAt(0).toUpperCase())}
+                              </span>
+                              <div>
+                                <div class="font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                                  <span>${escapeHtml(stu.name)}</span>
+                                  <span class="text-xs px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-sky-300">Khối ${stu.grade}</span>
+                                </div>
+                                <div class="text-xs text-slate-500 dark:text-slate-400">Tài khoản: <code>${escapeHtml(stu.username)}</code> • Đã được giao ${(stu.assignedExams || []).length} đề</div>
+                              </div>
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-2 text-xs">
+                              <span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-700/70 font-semibold text-slate-700 dark:text-slate-200">
+                                Đã nộp: <strong>${stuSubs.length}</strong> bài
+                              </span>
+                              <span class="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-900/40 font-semibold text-emerald-700 dark:text-emerald-300">
+                                TB (thang 10): <strong>${avg10 ?? '—'}</strong>
+                              </span>
+                              ${bestSub ? `
+                                <span class="px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-900/40 font-semibold text-amber-700 dark:text-amber-300">
+                                  Cao nhất: <strong>${bestSub.score}/${bestSub.maxScore}</strong>
+                                </span>
+                              ` : ''}
+                            </div>
+                          </div>
+
+                          ${stuSubs.length === 0 ? `
+                            <div class="pl-11 text-xs italic text-slate-400">Học sinh này chưa nộp bài thi nào.</div>
+                          ` : `
+                            <div class="pl-0 sm:pl-11 overflow-x-auto">
+                              <table class="w-full text-left text-xs border border-slate-200/80 dark:border-slate-700 rounded-xl overflow-hidden">
+                                <thead class="bg-slate-50 dark:bg-slate-900/60 text-slate-500 dark:text-slate-400 uppercase">
+                                  <tr>
+                                    <th class="px-3.5 py-2">Mã đề</th>
+                                    <th class="px-3.5 py-2">Tên đề thi</th>
+                                    <th class="px-3.5 py-2">Điểm đạt</th>
+                                    <th class="px-3.5 py-2">Quy đổi thang 10</th>
+                                    <th class="px-3.5 py-2">Thời gian nộp</th>
+                                  </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100 dark:divide-slate-700">
+                                  ${stuSubs.map(s => {
+                                    const s10 = s.maxScore ? ((s.score / s.maxScore) * 10).toFixed(2) : '—';
+                                    return `
+                                      <tr>
+                                        <td class="px-3.5 py-2 font-mono font-semibold text-blue-600 dark:text-sky-400">${escapeHtml(s.examId)}</td>
+                                        <td class="px-3.5 py-2 text-slate-700 dark:text-slate-200">${escapeHtml(s.examTitle || s.examId)}</td>
+                                        <td class="px-3.5 py-2 font-bold text-emerald-600 dark:text-emerald-400">${s.score} / ${s.maxScore}</td>
+                                        <td class="px-3.5 py-2 font-semibold">${s10}</td>
+                                        <td class="px-3.5 py-2 text-slate-500">${escapeHtml(s.submittedAt)}</td>
+                                      </tr>
+                                    `;
+                                  }).join('')}
+                                </tbody>
+                              </table>
+                            </div>
+                          `}
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                `}
               </div>
             </div>
           ` : ''}
+
 
           ${UI.adminTab === 'supabase' ? `
             <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm">
