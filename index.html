@@ -6076,7 +6076,7 @@ create table public.submissions (
                 ${(ex.part3 || []).map((q, i) => `
                   <div class="p-4 rounded-xl border border-slate-200 dark:border-[#2a3140] bg-slate-50/40 dark:bg-[#151922] space-y-1.5">
                     <div class="font-semibold text-slate-900 dark:text-white">Câu \${i + 1}. ${q.question}</div>${q.imageUrl ? `<img src="${escapeHtml(q.imageUrl)}" onerror="this.style.display='none'" class="max-h-52 rounded-lg border border-slate-200 bg-white p-1" />` : ''}
-                    <div class="text-xs font-bold text-emerald-600 dark:text-emerald-400">Đáp án: \${escapeHtml(q.answer)} ${escapeHtml(q.unit \vert{}\vert{} '')}</div>${q.explanation ? `<div class="text-xs text-slate-500 dark:text-slate-400"><strong>Giải thích:</strong> ${q.explanation}</div>` : ''}
+                    <div class="text-xs font-bold text-emerald-600 dark:text-emerald-400">Đáp án: ${escapeHtml(q.answer)} ${escapeHtml(q.unit || '')}</div>
                   </div>
                 `).join('')}
               </div>
