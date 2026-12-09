@@ -934,9 +934,18 @@ create table public.submissions (
 
     function logoutUser() {
       stopExamTimer();
+      const token = getSessionToken();
+      localStorage.removeItem(SESSION_STORAGE_KEY);
       UI.activeExamId = null;
+      STATE.currentUser = null;
       STATE.currentUserId = null;
+      STATE.users = [];
+      STATE.exams = [];
+      STATE.submissions = [];
       renderApp();
+      if (token) {
+        callRpc('lah_logout', { p_token: token }).catch(() => {});
+      }
     }
 
     function setStudentTab(tab) {
