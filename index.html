@@ -403,6 +403,8 @@ create table public.submissions (
       studentTab: 'theory',
       selectedLessonId: '11-1',
       adminTab: 'students',
+      adminMotionGrade: 11,
+      adminMotionLessonId: '11-1',
       adminGradeFilter: 'all',
       adminStudentSearch: '',
       showCreateStudentForm: false,
@@ -990,28 +992,31 @@ create table public.submissions (
         nextRightPane.scrollTop = savedRightScroll;
       }
 
-      if (user.role === 'student' && !UI.activeExamId && UI.studentTab === 'theory') {
-        if (UI.selectedLessonId === '11-1') {
-          requestAnimationFrame(() => initLesson1Motion());
-        } else if (UI.selectedLessonId === '11-2') {
-          requestAnimationFrame(() => initLesson2Motion());
-        } else if (UI.selectedLessonId === '11-3') {
-          requestAnimationFrame(() => initLesson3Motion());
-        } else if (UI.selectedLessonId === '11-5') {
-          requestAnimationFrame(() => initLesson5Motion());
-        } else if (UI.selectedLessonId === '11-6') {
-          requestAnimationFrame(() => initLesson6Motion());
-        } else if (UI.selectedLessonId === '11-8') {
-          requestAnimationFrame(() => initLesson8Motion());
-        } else if (UI.selectedLessonId === '11-9') {
-          requestAnimationFrame(() => initLesson9Motion());
-        } else if (UI.selectedLessonId === '11-11') {
-          requestAnimationFrame(() => initLesson11Motion());
-        } else if (UI.selectedLessonId === '11-12') {
-          requestAnimationFrame(() => initLesson12Motion());
-        } else if (UI.selectedLessonId === '11-13') {
-          requestAnimationFrame(() => initLesson13Motion());
-        }
+      const activeMotionLesson = (user.role === 'student' && !UI.activeExamId && UI.studentTab === 'theory')
+        ? UI.selectedLessonId
+        : ((user.role === 'admin' && UI.adminTab === 'motion') ? UI.adminMotionLessonId : null);
+
+      if (activeMotionLesson === '11-1') {
+        requestAnimationFrame(() => initLesson1Motion());
+      } else if (activeMotionLesson === '11-2') {
+        requestAnimationFrame(() => initLesson2Motion());
+      } else if (activeMotionLesson === '11-3') {
+        requestAnimationFrame(() => initLesson3Motion());
+      } else if (activeMotionLesson === '11-5') {
+        requestAnimationFrame(() => initLesson5Motion());
+      } else if (activeMotionLesson === '11-6') {
+        requestAnimationFrame(() => initLesson6Motion());
+      } else if (activeMotionLesson === '11-8') {
+        requestAnimationFrame(() => initLesson8Motion());
+      } else if (activeMotionLesson === '11-9') {
+        requestAnimationFrame(() => initLesson9Motion());
+      } else if (activeMotionLesson === '11-11') {
+        requestAnimationFrame(() => initLesson11Motion());
+      } else if (activeMotionLesson === '11-12') {
+        requestAnimationFrame(() => initLesson12Motion());
+      } else if (activeMotionLesson === '11-13') {
+        requestAnimationFrame(() => initLesson13Motion());
+      }
       }
     }
 
@@ -5725,6 +5730,33 @@ create table public.submissions (
       UI.adminTab = tab;
       renderApp();
     }
+    
+    function setAdminMotionGrade(grade) {
+      UI.adminMotionGrade = Number(grade);
+      const chapters = CURRICULUM[UI.adminMotionGrade] || [];
+      const firstReady = chapters.flatMap(ch => ch.lessons).find(ls => ls.ready);
+      UI.adminMotionLessonId = firstReady ? firstReady.id : null;
+      renderApp();
+    }
+
+    function selectAdminMotionLesson(lessonId) {
+      UI.adminMotionLessonId = lessonId;
+      renderApp();
+    }
+
+    function renderAdminMotionLessonBody(lessonId, grade) {
+      if (lessonId === '11-1') return renderLesson1Content();
+      if (lessonId === '11-2') return renderLesson2Content();
+      if (lessonId === '11-3') return renderLesson3Content();
+      if (lessonId === '11-5') return renderLesson5Content();
+      if (lessonId === '11-6') return renderLesson6Content();
+      if (lessonId === '11-8') return renderLesson8Content();
+      if (lessonId === '11-9') return renderLesson9Content();
+      if (lessonId === '11-11') return renderLesson11Content();
+      if (lessonId === '11-12') return renderLesson12Content();
+      if (lessonId === '11-13') return renderLesson13Content();
+      return renderPlaceholderLesson(grade);
+    }
 
     function setAdminGradeFilter(grade) {
       UI.adminGradeFilter = grade;
@@ -6095,6 +6127,7 @@ create table public.submissions (
           <div class="flex flex-wrap gap-2 bg-white dark:bg-slate-800 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm w-fit">
             <button onclick="setAdminTab('students')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition ${UI.adminTab === 'students' ? 'bg-blue-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'}">👥 Học sinh & Giao đề</button>
             <button onclick="setAdminTab('exams')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition ${UI.adminTab === 'exams' ? 'bg-blue-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'}">📚 Danh sách đề thi (${STATE.exams.length})</button>
+            <button onclick="setAdminTab('motion')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition ${UI.adminTab === 'motion' ? 'bg-blue-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'}">🎬 Bài học Motion</button>
             <button onclick="setAdminTab('import')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition ${UI.adminTab === 'import' ? 'bg-blue-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'}">📥 Nhập đề JSON</button>
             <button onclick="setAdminTab('analytics')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition ${UI.adminTab === 'analytics' ? 'bg-blue-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'}">📊 Bảng điểm</button>
             <button onclick="setAdminTab('supabase')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition ${UI.adminTab === 'supabase' ? 'bg-blue-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'}">🗄️ SQL Supabase</button>
@@ -6277,6 +6310,49 @@ create table public.submissions (
             </div>
           ` : ''}
 
+          ${UI.adminTab === 'motion' ? `
+            <div class="space-y-4">
+              <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 class="font-bold text-slate-900 dark:text-white text-sm sm:text-base">Xem trước bài học Motion theo từng khối</h2>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Kiểm tra mô phỏng trực quan và nội dung lý thuyết theo từng khối.</p>
+                </div>
+                <div class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 text-xs">
+                  ${[10, 11, 12].map(g => `
+                    <button type="button" onclick="setAdminMotionGrade(${g})" class="px-3 py-1.5 rounded-lg font-bold transition ${UI.adminMotionGrade === g ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700'}">
+                      Khối ${g}
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                <aside class="lg:col-span-4 xl:col-span-3 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm p-4 space-y-3">
+                  <div class="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-sky-400">
+                    Danh sách bài Khối ${UI.adminMotionGrade}
+                  </div>
+                  ${(CURRICULUM[UI.adminMotionGrade] || []).map(ch => `
+                    <div class="space-y-1">
+                      <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400 px-2">${ch.chapter}</div>
+                      ${ch.lessons.map(ls => {
+                        const active = UI.adminMotionLessonId === ls.id;
+                        return `
+                          <button type="button" onclick="selectAdminMotionLesson('${ls.id}')" class="w-full text-left px-3 py-2 rounded-xl text-xs transition flex items-center justify-between gap-2 ${active ? 'bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-sky-300 font-bold border border-blue-200 dark:border-blue-800' : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50'}">
+                            <span class="leading-snug">${ls.title}</span>
+                            <span class="shrink-0 text-[10px] px-1.5 py-0.5 rounded ${ls.ready ? 'bg-teal-100 dark:bg-teal-900/60 text-teal-700 dark:text-teal-300 font-bold' : 'bg-slate-100 dark:bg-slate-700 text-slate-400'}">${ls.ready ? 'Motion' : 'Trống'}</span>
+                          </button>
+                        `;
+                      }).join('')}
+                    </div>
+                  `).join('')}
+                </aside>
+
+                <section class="lg:col-span-8 xl:col-span-9 space-y-5">
+                  ${renderAdminMotionLessonBody(UI.adminMotionLessonId, UI.adminMotionGrade)}
+                </section>
+              </div>
+            </div>
+          ` : ''}
           ${UI.adminTab === 'import' ? `
             <div class="space-y-5">
               <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
