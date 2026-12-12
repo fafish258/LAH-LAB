@@ -405,6 +405,104 @@
       ]
     };
 
+    // Cách ghi đường vẽ, dùng chung cho lời nhắc AI và câu báo lỗi
+    const CHART_GUIDE = `"series" là một mảng, mỗi phần tử là một đường, ghi theo ĐÚNG một trong hai mẫu:
+   - Đường hình sin/cos: {"type": "cos", "A": 4, "T": 0.4, "phi": 0, "label": ""}, nghĩa là y = A.cos(2.pi.x/T + phi). "type" chỉ là "cos" hoặc "sin". "T" là chu kì theo trục hoành (nếu trục hoành là khoảng cách thì ghi bước sóng). "phi" tính bằng rad, ghi số thập phân.
+   - Đường gấp khúc hoặc đường thẳng: {"type": "line", "points": [[0, 0], [2, 4], [5, 4]], "label": ""}.
+   Mọi giá trị là số, không kèm đơn vị, không ghi công thức dạng chữ.`;
+
+    // Đọc biểu thức như "4cos(2πt/0,8 + π/2)" thành hàm số. Không hiểu thì trả về null.
+    function mathFn(text) {
+      const t = String(text).toLowerCase().replace(/^[^=]*=/, '').replace(/\((?:cm|mm|m|cm\/s|m\/s)\)\s*$/, '')
+        .replace(/\\left|\\right|math\.|[\s$]|\\[,;: ]/g, '').replace(/\\d?frac\{([^{}]*)\}\{([^{}]*)\}/g, '(($1)/($2))')
+        .replace(/\*\*/g, '^').replace(/\\cdot|\\times|[·×]/g, '*').replace(/[−–]/g, '-').replace(/\\?pi|π/g, 'π').replace(/(\d),(\d)/g, '$1.$2')
+        .replace(/\\/g, '').replace(/[{[]/g, '(').replace(/[}\]]/g, ')');
+      const q = t.match(/\d*\.?\d+|sin|cos|sqrt|abs|./g) || [];
+      const need = c => { if (q.shift() !== c) throw 0; };
+      const base = () => {
+        const c = q.shift();
+        if (/^[\d.]/.test(c)) { const n = Number(c); if (isNaN(n)) throw 0; return () => n; }
+        if (c === 'π') return () => Math.PI;
+        if (c === 'x' || c === 't') return x => x;
+        const g = { sin: Math.sin, cos: Math.cos, sqrt: Math.sqrt, abs: Math.abs, '(': v => v }[c];
+        if (!g) throw 0;
+        if (c !== '(') need('(');
+        const e = sum(); need(')');
+        return x => g(e(x));
+      };
+      const pow = () => {
+        if (q[0] === '-') { q.shift(); const e = pow(); return x => -e(x); }
+        const b = base();
+        if (q[0] !== '^') return b;
+        q.shift(); const e = pow();
+        return x => b(x) ** e(x);
+      };
+      const product = () => {
+        let l = pow();
+        while (q.length && !'+-)'.includes(q[0])) {
+          const a = l, div = q[0] === '/';
+          if (div || q[0] === '*') q.shift();
+          const b = pow();
+          l = div ? x => a(x) / b(x) : x => a(x) * b(x);
+        }
+        return l;
+      };
+      const sum = () => {
+        let l = product();
+        while (q[0] === '+' || q[0] === '-') {
+          const a = l, k = q.shift() === '-' ? -1 : 1, b = product();
+          l = x => a(x) + k * b(x);
+        }
+        return l;
+      };
+      try { const f = sum(); return q.length ? null : f; } catch (_) { return null; }
+    }
+
+    // AI ghi đường vẽ theo nhiều kiểu. Trả về { f } hoặc { points, smooth }; không chắc chắn thì null, không vẽ bừa.
+    function chartLine(s) {
+      if (!s || typeof s !== 'object') return null;
+      const num = v => { const n = typeof v === 'number' ? v : typeof v === 'string' ? mathFn(v)?.(0) : NaN; return Number.isFinite(n) ? n : null; };
+      const pick = (...keys) => s[keys.find(k => s[k] != null)];
+      const kind = [s.type, s.kind, s.shape, s.function].filter(v => typeof v === 'string').join(' ');
+
+      const raw = Array.isArray(s.x) && Array.isArray(s.y) && s.x.length === s.y.length ? s.x.map((x, i) => [x, s.y[i]]) : pick('points', 'data', 'values', 'coordinates');
+      if (Array.isArray(raw) && raw.length > 1) {
+        const points = raw.map(p => Array.isArray(p) ? [num(p[0]), num(p[1])] : [num(p?.x ?? p?.t), num(p?.y ?? p?.u ?? p?.value)]);
+        return points.flat().includes(null) ? null : { points, smooth: !/line(?!.*smooth)|segment|straight/i.test(kind) };
+      }
+      for (const k of ['expression', 'expr', 'formula', 'equation', 'function', 'fn', 'func', 'y']) {
+        const f = typeof s[k] === 'string' && mathFn(s[k]);
+        if (f && Number.isFinite(f(0.37))) return { f };
+      }
+      const wave = /cos/i.test(kind) ? Math.cos : /sin(?!uso)/i.test(kind) ? Math.sin : null;
+      if (wave) {
+        // Có pha nhưng ghi bằng tên lạ thì vẽ sẽ lệch, nên không vẽ
+        if (Object.keys(s).some(k => /phas|pha|shift|deg|offset/i.test(k) && !['phase', 'pha'].includes(k))) return null;
+        const A = num(pick('A', 'amplitude', 'amp', 'a'));
+        const T = num(pick('T', 'lambda', 'period', 'wavelength')), w = num(pick('omega', 'w')), f = num(pick('f', 'freq', 'frequency'));
+        const k = T ? 2 * Math.PI / T : w || 2 * Math.PI * f, phi = num(pick('phi', 'phase', 'pha', 'varphi', 'phi0') ?? 0);
+        return A && k && phi !== null ? { f: x => A * wave(k * x + phi) } : null;
+      }
+      const a = num(pick('a', 'slope')), b = num(pick('b', 'intercept') ?? 0);
+      return /line/i.test(kind) && a !== null && b !== null ? { f: x => a * x + b } : null;
+    }
+
+    function chartReadable(chart) {
+      return Array.isArray(chart.series) && chart.series.length > 0 && chart.series.every(chartLine);
+    }
+
+    // Đường cong trơn qua các điểm, không vọt quá đỉnh (nội suy bậc ba đơn điệu)
+    function smoothPath(p) {
+      const m = p.slice(1).map((b, i) => (b[1] - p[i][1]) / (b[0] - p[i][0] || 1e-9));
+      const g = p.map((_, i) => i === 0 ? m[0] : i === m.length ? m[i - 1] : m[i - 1] * m[i] <= 0 ? 0 : 2 * m[i - 1] * m[i] / (m[i - 1] + m[i]));
+      // Hai đầu ở biên thì nằm ngang như đỉnh sóng
+      if (p.length > 2) { if (g[1]) g[0] = 0; if (g[m.length - 1]) g[m.length] = 0; }
+      return `M ${p[0].map(v => v.toFixed(1)).join(' ')}` + p.slice(1).map((b, i) => {
+        const h = (b[0] - p[i][0]) / 3;
+        return ` C ${[p[i][0] + h, p[i][1] + g[i] * h, b[0] - h, b[1] - g[i + 1] * h, ...b].map(v => v.toFixed(1)).join(' ')}`;
+      }).join('');
+    }
+
     const AI_PDF_TO_JSON_PROMPT = `Bạn là chuyên gia Vật lí THPT và kỹ sư dữ liệu giáo dục. Hãy chuyển đổi toàn bộ đề thi trong tài liệu đính kèm sang ĐÚNG MỘT khối JSON hợp lệ (không thêm lời mở đầu hay giải thích ngoài JSON) theo cấu trúc sau để nhập vào hệ thống LAH Lab (hỗ trợ KaTeX và tự vẽ đồ thị):
 
 {
@@ -458,7 +556,7 @@ QUY TẮC BẮT BUỘC:
 1. Bọc mọi công thức Toán/Vật lí trong $...$. Trong chuỗi JSON, MỌI dấu gạch chéo ngược của LaTeX PHẢI viết thành \\\\ (ví dụ: "\\\\frac{v}{f}", "\\\\lambda", "\\\\Delta t", "\\\\text{m/s}").
 2. Không xuống dòng trần bên trong chuỗi văn bản của JSON; nếu cần xuống dòng trong lời giải thì dùng \\n.
 3. Với "part1", "answer" là số nguyên từ 0 đến 3 tương ứng A, B, C, D. Với "part3", "answer" là chuỗi số ngắn gọn dùng dấu chấm thập phân (ví dụ "0.8" hoặc "15").
-4. Nếu câu hỏi có đồ thị dao động hoặc sóng hình sin/cos, để "imageUrl": "" và điền cấu hình "chart" gồm xLabel, yLabel, xMin, xMax, yMin, yMax, xTicks, yTicks và series.`;
+4. Nếu câu hỏi có đồ thị dao động hoặc sóng hình sin/cos, để "imageUrl": "" và điền cấu hình "chart" gồm xLabel, yLabel, xMin, xMax, yMin, yMax, xTicks, yTicks và series. Câu không có đồ thị thì để "chart": null. ${CHART_GUIDE}`;
 
 
      // =========================================================================
@@ -1299,7 +1397,7 @@ QUY TẮC BẮT BUỘC:
          <div class="l-qt">
             ${rich(q.question)}
             ${q.svgGraph ? renderWaveSvgGraph() : ''}
-            ${q.chart ? renderQuestionChart(q.chart) : ''}
+            ${q.chart ? renderQuestionChart(q.chart, preview) : ''}
             ${q.imageUrl ? `<img src="${escapeHtml(q.imageUrl)}" alt="Hình của câu ${no}" onerror="this.outerHTML = '<p class=l-err>Không tải được hình của câu này.${preview ? '' : ' Em báo thầy cô nhé.'}</p>'" />` : ''}
           </div>
           ${body}
@@ -4094,8 +4192,9 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
         </div>
       `;
     }
-    function renderQuestionChart(chart) {
+    function renderQuestionChart(chart, preview) {
       if (!chart || typeof chart !== 'object') return '';
+      if (!chartReadable(chart)) return `<p class="l-err">Chưa vẽ được đồ thị của câu này. ${preview ? `Web không hiểu phần: ${escapeHtml(JSON.stringify(chart.series) ?? 'thiếu series')}` : 'Em báo thầy cô nhé.'}</p>`;
       const W = 400, H = 195;
       const padL = 44, padR = 26, padT = 22, padB = 32;
       const plotW = W - padL - padR;
@@ -4120,6 +4219,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
 
       const gridAndTicks = [
         ...xTicks.map(v => {
+          if (Number(v) === 0) return '';
           const px = toX(v);
           return `
             <line x1="${px.toFixed(1)}" y1="${padT}" x2="${px.toFixed(1)}" y2="${padT + plotH}" stroke="currentColor" stroke-opacity="0.12" stroke-dasharray="3 3" />
@@ -4144,24 +4244,12 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
       const pathsSvg = seriesList.map((s, idx) => {
         const color = s.color || colors[idx % colors.length];
         const dash = s.dashed ? 'stroke-dasharray="6 4"' : '';
-        let d = '';
-        const steps = 160;
-        for (let i = 0; i <= steps; i++) {
-          const x = xMin + (i / steps) * spanX;
-          let y = 0;
-          if (s.type === 'sin' || s.type === 'cos') {
-            const A = Number(s.A ?? 1);
-            const T = Number(s.T ?? s.lambda ?? 1);
-            const phi = Number(s.phi ?? 0);
-            const arg = (2 * Math.PI * x) / T + phi;
-            y = A * (s.type === 'sin' ? Math.sin(arg) : Math.cos(arg));
-          } else if (s.type === 'line') {
-            y = Number(s.a ?? 1) * x + Number(s.b ?? 0);
-          }
-          const px = toX(x);
-          const py = toY(y);
-          d += (i === 0 ? `M ${px.toFixed(1)} ${py.toFixed(1)}` : ` L ${px.toFixed(1)} ${py.toFixed(1)}`);
-        }
+        const { f, points, smooth } = chartLine(s);
+        const pts = points ? points.map(([x, y]) => [toX(x), toY(y)]) : Array.from({ length: 161 }, (_, i) => {
+          const x = xMin + (i / 160) * spanX;
+          return [toX(x), toY(f(x))];
+        });
+        const d = points && smooth ? smoothPath(pts) : 'M ' + pts.map(p => p.map(v => v.toFixed(1)).join(' ')).join(' L ');
         return `<path d="${d}" fill="none" stroke="${color}" stroke-width="2.5" ${dash} />`;
       }).join('');
 
@@ -4176,7 +4264,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
       }).join('');
 
       return `
-        <div class="my-3 p-3 rounded-xl bg-white dark:bg-[#151922] border border-slate-200 dark:border-[#2a3140] inline-block max-w-full overflow-x-auto text-slate-700 dark:text-slate-200">
+        <div class="my-3 p-3 rounded-xl bg-white dark:bg-[#151922] border border-slate-200 dark:border-[#2a3140] block w-full max-w-[416px] overflow-x-auto text-slate-700 dark:text-slate-200">
           <svg viewBox="0 0 ${W} ${H}" class="w-full max-w-[390px] h-auto select-none">
             ${legendSvg}
             ${gridAndTicks}
@@ -4556,6 +4644,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
           seen.add(q.id);
           if (!filled(q.question)) errors.push(`${name}: thiếu nội dung câu hỏi.`);
           if (filled(q.imageUrl) && !/^(https:\/\/[^<>\s]+|data:image\/.+)$/.test(q.imageUrl)) warnings.push(`${name}: chưa có đường dẫn hình thật.`);
+          if (q.chart && typeof q.chart === 'object' && !chartReadable(q.chart)) errors.push(`${name}: phần đồ thị (chart) thiếu hoặc ghi sai đường vẽ trong series.`);
           if (filled(q.dang)) q.dang = String(q.dang).trim(); else noTag.push(`${roman}.${i + 1}`);
           if (!filled(q.explanation)) noSolution.push(`${roman}.${i + 1}`);
 
@@ -4675,7 +4764,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
     }
 
     function copyImportErrors() {
-      copyTextToClipboard(`JSON bạn vừa tạo có lỗi:\n- ${UI.importResult.errors.join('\n- ')}\nHãy sửa và gửi lại TOÀN BỘ JSON hoàn chỉnh, đúng cấu trúc ban đầu.`, 'Đã sao chép. Bạn dán vào khung chat với AI nhé.');
+      copyTextToClipboard(`JSON bạn vừa tạo có lỗi:\n- ${UI.importResult.errors.join('\n- ')}\n${UI.importResult.errors.some(t => t.includes('(chart)')) ? `Cách ghi đồ thị: ${CHART_GUIDE}\n` : ''}Hãy sửa và gửi lại TOÀN BỘ JSON hoàn chỉnh, đúng cấu trúc ban đầu.`, 'Đã sao chép. Bạn dán vào khung chat với AI nhé.');
     }
 
     function countImportPick() {
