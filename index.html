@@ -405,7 +405,7 @@
       ]
     };
 
-    const AI_PDF_TO_JSON_PROMPT = `Bạn là chuyên gia Vật lý THPT và kỹ sư dữ liệu. Hãy chuyển đổi toàn bộ đề thi trong file PDF đính kèm sang ĐÚNG MỘT khối JSON hợp lệ (không thêm văn bản giải thích bên ngoài) theo cấu trúc sau để nhập vào web học Vật lý (hỗ trợ KaTeX):
+    const AI_PDF_TO_JSON_PROMPT = `Bạn là chuyên gia Vật lí THPT và kỹ sư dữ liệu giáo dục. Hãy chuyển đổi toàn bộ đề thi trong tài liệu đính kèm sang ĐÚNG MỘT khối JSON hợp lệ (không thêm lời mở đầu hay giải thích ngoài JSON) theo cấu trúc sau để nhập vào hệ thống LAH Lab (hỗ trợ KaTeX và tự vẽ đồ thị):
 
 {
   "id": "DE-VL11-MOI01",
@@ -415,49 +415,50 @@
   "part1": [
     {
       "id": "p1-1",
-      "dang": "Tên dạng bài",
+      "dang": "Dạng bài ngắn gọn",
       "question": "Nội dung câu hỏi (công thức bọc trong dấu $...$)",
       "imageUrl": "",
-      "options": ["Đáp án A", "Đáp án B", "Đáp án C", "Đáp án D"],
+      "chart": null,
+      "options": ["Phương án A", "Phương án B", "Phương án C", "Phương án D"],
       "answer": 0,
-      "explanation": "Lời giải chi tiết..."
+      "explanation": "Lời giải chi tiết từng bước..."
     }
   ],
   "part2": [
     {
       "id": "p2-1",
-      "dang": "Tên dạng bài",
-      "question": "Nội dung dẫn câu Đúng/Sai",
+      "dang": "Dạng bài ngắn gọn",
+      "question": "Nội dung dẫn câu hỏi Đúng/Sai",
       "imageUrl": "",
+      "chart": null,
       "statements": [
-        { "key": "a", "text": "Ý a...", "answer": true },
-        { "key": "b", "text": "Ý b...", "answer": false },
-        { "key": "c", "text": "Ý c...", "answer": true },
-        { "key": "d", "text": "Ý d...", "answer": false }
+        { "key": "a", "text": "Nhận định a...", "answer": true },
+        { "key": "b", "text": "Nhận định b...", "answer": false },
+        { "key": "c", "text": "Nhận định c...", "answer": true },
+        { "key": "d", "text": "Nhận định d...", "answer": false }
       ],
-      "explanation": "Giải thích từng ý a, b, c, d..."
+      "explanation": "Giải thích rõ từng ý a, b, c, d..."
     }
   ],
   "part3": [
     {
       "id": "p3-1",
-      "dang": "Tên dạng bài",
-      "question": "Nội dung câu trả lời ngắn",
+      "dang": "Dạng bài ngắn gọn",
+      "question": "Nội dung câu hỏi trả lời ngắn",
       "imageUrl": "",
+      "chart": null,
       "answer": "2.5",
       "unit": "m/s",
-      "explanation": "Lời giải chi tiết..."
+      "explanation": "Lời giải chi tiết từng bước..."
     }
   ]
 }
 
-QUY TẮC BẮT BUỘC (TRÁNH LỖI JSON & KATEX):
-1. Mọi công thức toán/lý bọc trong $...$. Trong chuỗi JSON, MỌI dấu gạch chéo ngược của LaTeX PHẢI nhân đôi thành \\\\ (ví dụ: "\\\\frac{v}{f}", "\\\\lambda", "\\\\Delta t", "\\\\text{m/s}").
-2. Không dùng xuống dòng thật bên trong chuỗi JSON, hãy dùng \\n.
-3. Với câu có hình vẽ/đồ thị, điền tên file ảnh dự kiến vào "imageUrl" (ví dụ: "https://raw.githubusercontent.com/<user>/<repo>/main/images/cau3.png") để tôi cắt ảnh PNG tải lên GitHub.
-4. "answer" ở part1 là số nguyên 0=A, 1=B, 2=C, 3=D. "answer" ở part3 là chuỗi số ngắn gọn dùng dấu chấm thập phân (ví dụ "1.5").
-5. "dang" là tên dạng bài, ngắn gọn từ 2 đến 6 từ (ví dụ "Tính bước sóng"). Các câu cùng dạng phải ghi y hệt nhau.
-6. "id" của đề phải riêng cho từng đề, không chép lại mã mẫu (ví dụ "VL11-SONG-CO-01"). Phần II mỗi câu phải có đủ 4 ý.`;
+QUY TẮC BẮT BUỘC:
+1. Bọc mọi công thức Toán/Vật lí trong $...$. Trong chuỗi JSON, MỌI dấu gạch chéo ngược của LaTeX PHẢI viết thành \\\\ (ví dụ: "\\\\frac{v}{f}", "\\\\lambda", "\\\\Delta t", "\\\\text{m/s}").
+2. Không xuống dòng trần bên trong chuỗi văn bản của JSON; nếu cần xuống dòng trong lời giải thì dùng \\n.
+3. Với "part1", "answer" là số nguyên từ 0 đến 3 tương ứng A, B, C, D. Với "part3", "answer" là chuỗi số ngắn gọn dùng dấu chấm thập phân (ví dụ "0.8" hoặc "15").
+4. Nếu câu hỏi có đồ thị dao động hoặc sóng hình sin/cos, để "imageUrl": "" và điền cấu hình "chart" gồm xLabel, yLabel, xMin, xMax, yMin, yMax, xTicks, yTicks và series.`;
 
 
      // =========================================================================
