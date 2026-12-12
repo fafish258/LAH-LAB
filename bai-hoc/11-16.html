@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 16: Lực tương tác giữa hai điện tích</title>
+<!-- PHẦN CHUNG: giữ nguyên ở mọi bài -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+<style>
+  :root { --bg:#f3f5f4; --card:#fff; --soft:#e2efec; --line:#cfdcd9; --ink:#10302e; --mut:#4d6966; --teal:#0b7f77; --red:#d4244c; --orange:#f08a3c; --violet:#6d3fd6; --blue:#2563c9; }
+  html.dark { color-scheme: dark; --bg:#0c1f1e; --card:#122b29; --soft:#1a3b38; --line:#2a4f4b; --ink:#e6f5f2; --mut:#9dbcb7; --teal:#5fd6c8; --red:#ff8fa3; --orange:#ffa06b; --violet:#b9a4ff; --blue:#8ab8ff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 2px; background: var(--bg); color: var(--ink); font: 16px/1.6 Lexend, system-ui, sans-serif; overflow-x: hidden; }
+  h1 { margin: 0 0 16px; font-size: clamp(25px, 3.4vw, 34px); font-weight: 600; line-height: 1.2; }
+  h2 { margin: 0 0 8px; font-size: 18px; font-weight: 600; }
+  .card { margin-bottom: 16px; padding: 18px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); }
+  canvas { display: block; width: 100%; height: 400px; }
+  .live { min-height: 3.2em; margin: 12px 0; padding: 11px 16px; border-radius: 14px; background: var(--soft); font-weight: 500; }
+  .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+  label { display: block; font-weight: 500; font-size: 15px; }
+  label b { float: right; color: var(--teal); font-weight: 600; }
+  input[type=range] { width: 100%; height: 32px; accent-color: var(--teal); }
+  button { min-height: 44px; padding: 6px 16px; border: 1.5px solid var(--line); border-radius: 14px; background: transparent; color: var(--ink); font: 500 15px Lexend, sans-serif; cursor: pointer; }
+  button:hover { background: var(--soft); }
+  .katex-display { overflow-x: auto; overflow-y: hidden; }
+</style>
+<script>
+  // Nhận nền sáng/tối từ web, báo lại chiều cao để web không hiện thanh cuộn thừa
+  const setTheme = t => document.documentElement.classList.toggle('dark', t === 'dark');
+  addEventListener('message', e => { if (e.data && e.data.lahTheme) setTheme(e.data.lahTheme); });
+  const baoCao = () => parent.postMessage({ lahHeight: Math.ceil(document.body.getBoundingClientRect().height) }, '*');
+  addEventListener('DOMContentLoaded', () => { baoCao(); new ResizeObserver(baoCao).observe(document.body); });
+  addEventListener('load', () => {
+    if (window.renderMathInElement) renderMathInElement(document.body, { delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }] });
+    baoCao();
+  });
+  const color = name => getComputedStyle(document.documentElement).getPropertyValue('--' + name).trim();
+  const so = (n, le = 1) => Number(n).toFixed(le).replace('.', ',');
+
+  // Chuẩn bị khung vẽ nét trên mọi màn hình. Trả về [ctx, rộng, cao]
+  function khungVe(canvas) {
+    const d = Math.min(2, devicePixelRatio || 1), W = canvas.clientWidth, H = canvas.clientHeight, ctx = canvas.getContext('2d');
+    if (canvas.width !== Math.round(W * d) || canvas.height !== Math.round(H * d)) { canvas.width = Math.round(W * d); canvas.height = Math.round(H * d); }
+    ctx.setTransform(d, 0, 0, d, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    return [ctx, W, H];
+  }
+  function chu(ctx, t, x, y, mau, can = 'center', co = 14) {
+    ctx.font = `600 ${co}px Lexend, sans-serif`; ctx.textAlign = can; ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = color('card'); ctx.strokeText(t, x, y);
+    ctx.fillStyle = mau; ctx.fillText(t, x, y);
+  }
+  function duong(ctx, x1, y1, x2, y2, mau, day = 2, net = []) {
+    ctx.strokeStyle = mau; ctx.lineWidth = day; ctx.setLineDash(net);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
+  }
+  function muiTen(ctx, x1, y1, x2, y2, mau, day = 4) {
+    const dai = Math.hypot(x2 - x1, y2 - y1), s = Math.min(8 + day * 1.6, dai), a = Math.atan2(y2 - y1, x2 - x1);
+    if (dai < 3) return;
+    const bx = x2 - s * Math.cos(a), by = y2 - s * Math.sin(a);
+    duong(ctx, x1, y1, bx, by, mau, day);
+    ctx.fillStyle = mau; ctx.beginPath(); ctx.moveTo(x2, y2);
+    ctx.lineTo(bx - s / 2 * Math.sin(a), by + s / 2 * Math.cos(a)); ctx.lineTo(bx + s / 2 * Math.sin(a), by - s / 2 * Math.cos(a)); ctx.fill();
+  }
+  function cham(ctx, x, y, r, mau) { ctx.fillStyle = mau; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
+</script>
+<!-- HẾT PHẦN CHUNG -->
+</head>
+<body>
+<h1>Bài 16: Lực tương tác giữa hai điện tích</h1>
+
+<section class="card">
+  <h2>Mô phỏng: Lực giữa hai điện tích điểm</h2>
+  <canvas id="hinh" role="img" aria-label="Hai điện tích và đồ thị lực theo khoảng cách"></canvas>
+  <p class="live" id="mo-ta"></p>
+  <div class="row">
+    <label>Điện tích q₁ <b id="so-q1"></b><input type="range" id="q1" min="-5" max="5" step="1" value="3"></label>
+    <label>Điện tích q₂ <b id="so-q2"></b><input type="range" id="q2" min="-5" max="5" step="1" value="-2"></label>
+    <label>Khoảng cách r <b id="so-r"></b><input type="range" id="r" min="10" max="60" step="1" value="30"></label>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Quan sát gì?</h2>
+  <ol>
+    <li>Đổi dấu một điện tích: hai lực đổi từ hút sang đẩy.</li>
+    <li>Hai mũi tên luôn dài bằng nhau và ngược chiều, kể cả khi hai điện tích khác nhau.</li>
+    <li>Giảm r còn một nửa: lực lớn gấp 4 lần.</li>
+  </ol>
+</section>
+
+<section class="card">
+  <h2>1. Hai loại điện tích</h2>
+  <p>Các điện tích <strong>cùng dấu thì đẩy nhau</strong>, <strong>trái dấu thì hút nhau</strong>.</p>
+</section>
+
+<section class="card">
+  <h2>2. Định luật Coulomb</h2>
+  <p>Lực tương tác giữa hai điện tích điểm đặt trong chân không có phương trùng với đường thẳng nối hai điện tích, có độ lớn tỉ lệ thuận với tích độ lớn hai điện tích và tỉ lệ nghịch với bình phương khoảng cách giữa chúng:</p>
+  $$F = k\frac{|q_1 q_2|}{r^2} \qquad \text{với } k = \frac{1}{4\pi\varepsilon_0} \approx 9\cdot10^9\ \mathrm{N\,m^2/C^2}$$
+</section>
+
+<script>
+  const $ = id => document.getElementById(id);
+  let rHien = 30; // khoảng cách đang vẽ, trượt dần tới giá trị của thanh kéo
+
+  function ve() {
+    const q1 = +$('q1').value, q2 = +$('q2').value, r = +$('r').value;
+    rHien += (r - rHien) * 0.15;
+    const luc = x => 9e9 * Math.abs(q1 * q2) * 1e-12 / (x / 100) ** 2; // N, x tính bằng cm
+    const F = luc(rHien), dau = q => (q > 0 ? '+' : q < 0 ? '−' : '') + Math.abs(q) + ' µC';
+    $('so-q1').textContent = dau(q1); $('so-q2').textContent = dau(q2); $('so-r').textContent = r + ' cm';
+
+    const [ctx, W, H] = khungVe($('hinh'));
+    const mau = q => q > 0 ? color('red') : q < 0 ? color('blue') : color('mut');
+    const y = 88, u = W * 0.62 / 60, x1 = W / 2 - rHien * u / 2, x2 = W / 2 + rHien * u / 2;
+    const R = Math.min(22, 5 * u - 3); // ở r nhỏ nhất (10 cm) hai điện tích vẫn không chạm nhau
+
+    duong(ctx, x1, y + 46, x2, y + 46, color('mut'), 1.5);
+    chu(ctx, 'r = ' + so(rHien, 0) + ' cm', W / 2, y + 61, color('mut'));
+    // Hai lực bằng nhau, ngược chiều. Vẽ ở hai độ cao để không đè lên nhau khi hút
+    const dai = F ? 14 + W * 0.28 * Math.sqrt(F / 22.5) : 0, chieu = q1 * q2 > 0 ? -1 : 1;
+    [[x1, q1, chieu, 'q₁', 22], [x2, q2, -chieu, 'q₂', 44]].forEach(([x, q, c, ten, yLuc]) => {
+      if (F) {
+        duong(ctx, x, yLuc, x, y, color('mut'), 1, [3, 3]);
+        muiTen(ctx, x, yLuc, x + c * dai, yLuc, color('orange'), 5);
+        chu(ctx, 'F lên ' + ten, x - c * 8, yLuc, color('ink'), c > 0 ? 'right' : 'left', 12.5);
+      }
+      cham(ctx, x, y, R, mau(q));
+      ctx.fillStyle = color('card'); ctx.font = `600 ${Math.round(R * 1.1)}px Lexend, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(q > 0 ? '+' : q < 0 ? '−' : '0', x, y + 1);
+      chu(ctx, ten, x, y + R + 11, color('ink'));
+    });
+
+    // Đồ thị F theo r
+    const gl = 62, gr = W - 20, day = H - 34, dinh = 190, max = Math.max(luc(10), 0.01);
+    const X = v => gl + v / 62 * (gr - gl), Y = f => day - f / max * (day - dinh);
+    muiTen(ctx, gl, day, gl, dinh - 18, color('mut'), 1.5); muiTen(ctx, gl, day, gr, day, color('mut'), 1.5);
+    chu(ctx, 'F (N)', gl - 8, dinh - 12, color('mut'), 'right', 12.5); chu(ctx, 'r (cm)', gr, day + 18, color('mut'), 'right', 12.5);
+    [10, 20, 30, 40].forEach(v => chu(ctx, v, X(v), day + 18, color('mut'), 'center', 12));
+    ctx.beginPath(); for (let v = 10; v <= 60; v++) ctx.lineTo(X(v), Y(luc(v)));
+    ctx.strokeStyle = color('teal'); ctx.lineWidth = 3.5; ctx.stroke();
+    duong(ctx, X(rHien), day, X(rHien), Y(F), color('orange'), 2, [5, 5]); duong(ctx, gl, Y(F), X(rHien), Y(F), color('orange'), 2, [5, 5]);
+    cham(ctx, X(rHien), Y(F), 8, color('orange'));
+    chu(ctx, 'F = ' + so(F, 2) + ' N', X(rHien) + 14, Y(F) - 14, color('ink'), X(rHien) > W * 0.7 ? 'right' : 'left');
+
+    const cau = !F ? 'Có một điện tích bằng 0 nên không có lực.'
+      : (q1 * q2 > 0 ? 'Cùng dấu: hai điện tích đẩy nhau.' : 'Trái dấu: hai điện tích hút nhau.') + ' Hai lực luôn lớn bằng nhau.';
+    if ($('mo-ta').textContent !== cau) $('mo-ta').textContent = cau;
+    requestAnimationFrame(ve);
+  }
+  ve();
+</script>
+</body>
+</html>
