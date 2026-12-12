@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 10: Sự rơi tự do</title>
+<!-- PHẦN CHUNG: giữ nguyên ở mọi bài -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+<style>
+  :root { --bg:#f3f5f4; --card:#fff; --soft:#e2efec; --line:#cfdcd9; --ink:#10302e; --mut:#4d6966; --teal:#0b7f77; --red:#d4244c; --orange:#f08a3c; --violet:#6d3fd6; --blue:#2563c9; }
+  html.dark { color-scheme: dark; --bg:#0c1f1e; --card:#122b29; --soft:#1a3b38; --line:#2a4f4b; --ink:#e6f5f2; --mut:#9dbcb7; --teal:#5fd6c8; --red:#ff8fa3; --orange:#ffa06b; --violet:#b9a4ff; --blue:#8ab8ff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 2px; background: var(--bg); color: var(--ink); font: 16px/1.6 Lexend, system-ui, sans-serif; overflow-x: hidden; }
+  h1 { margin: 0 0 16px; font-size: clamp(25px, 3.4vw, 34px); font-weight: 600; line-height: 1.2; }
+  h2 { margin: 0 0 8px; font-size: 18px; font-weight: 600; }
+  .card { margin-bottom: 16px; padding: 18px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); }
+  canvas { display: block; width: 100%; height: 400px; }
+  .live { min-height: 3.2em; margin: 12px 0; padding: 11px 16px; border-radius: 14px; background: var(--soft); font-weight: 500; }
+  .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+  label { display: block; font-weight: 500; font-size: 15px; }
+  label b { float: right; color: var(--teal); font-weight: 600; }
+  input[type=range] { width: 100%; height: 32px; accent-color: var(--teal); }
+  button { min-height: 44px; padding: 6px 16px; border: 1.5px solid var(--line); border-radius: 14px; background: transparent; color: var(--ink); font: 500 15px Lexend, sans-serif; cursor: pointer; }
+  button:hover { background: var(--soft); }
+  .katex-display { overflow-x: auto; overflow-y: hidden; }
+</style>
+<script>
+  // Nhận nền sáng/tối từ web, báo lại chiều cao để web không hiện thanh cuộn thừa
+  const setTheme = t => document.documentElement.classList.toggle('dark', t === 'dark');
+  addEventListener('message', e => { if (e.data && e.data.lahTheme) setTheme(e.data.lahTheme); });
+  const baoCao = () => parent.postMessage({ lahHeight: Math.ceil(document.body.getBoundingClientRect().height) }, '*');
+  addEventListener('DOMContentLoaded', () => { baoCao(); new ResizeObserver(baoCao).observe(document.body); });
+  addEventListener('load', () => {
+    if (window.renderMathInElement) renderMathInElement(document.body, { delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }] });
+    baoCao();
+  });
+  const color = name => getComputedStyle(document.documentElement).getPropertyValue('--' + name).trim();
+  const so = (n, le = 1) => Number(n).toFixed(le).replace('.', ',');
+
+  // Chuẩn bị khung vẽ nét trên mọi màn hình. Trả về [ctx, rộng, cao]
+  function khungVe(canvas) {
+    const d = Math.min(2, devicePixelRatio || 1), W = canvas.clientWidth, H = canvas.clientHeight, ctx = canvas.getContext('2d');
+    if (canvas.width !== Math.round(W * d) || canvas.height !== Math.round(H * d)) { canvas.width = Math.round(W * d); canvas.height = Math.round(H * d); }
+    ctx.setTransform(d, 0, 0, d, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    return [ctx, W, H];
+  }
+  function chu(ctx, t, x, y, mau, can = 'center', co = 14) {
+    ctx.font = `600 ${co}px Lexend, sans-serif`; ctx.textAlign = can; ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = color('card'); ctx.strokeText(t, x, y);
+    ctx.fillStyle = mau; ctx.fillText(t, x, y);
+  }
+  function duong(ctx, x1, y1, x2, y2, mau, day = 2, net = []) {
+    ctx.strokeStyle = mau; ctx.lineWidth = day; ctx.setLineDash(net);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
+  }
+  function muiTen(ctx, x1, y1, x2, y2, mau, day = 4) {
+    const dai = Math.hypot(x2 - x1, y2 - y1), s = Math.min(8 + day * 1.6, dai), a = Math.atan2(y2 - y1, x2 - x1);
+    if (dai < 3) return;
+    const bx = x2 - s * Math.cos(a), by = y2 - s * Math.sin(a);
+    duong(ctx, x1, y1, bx, by, mau, day);
+    ctx.fillStyle = mau; ctx.beginPath(); ctx.moveTo(x2, y2);
+    ctx.lineTo(bx - s / 2 * Math.sin(a), by + s / 2 * Math.cos(a)); ctx.lineTo(bx + s / 2 * Math.sin(a), by - s / 2 * Math.cos(a)); ctx.fill();
+  }
+  function cham(ctx, x, y, r, mau) { ctx.fillStyle = mau; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
+</script>
+<!-- HẾT PHẦN CHUNG -->
+</head>
+<body>
+<h1>Bài 10: Sự rơi tự do</h1>
+
+<section class="card">
+  <h2>Mô phỏng: Hai vật rơi cùng lúc trong chân không</h2>
+  <canvas id="hinh" role="img" aria-label="Hai vật khối lượng khác nhau rơi trong chân không và đồ thị vận tốc theo thời gian"></canvas>
+  <p class="live" id="mo-ta"></p>
+  <p style="display:flex;flex-wrap:wrap;gap:10px;margin:0 0 14px">
+    <button id="dung">Tạm dừng</button>
+    <button id="lai">Thả lại</button>
+  </p>
+  <div class="row">
+    <label>Khối lượng vật 1 <b id="so-m1"></b><input type="range" id="m1" min="1" max="10" step="1" value="10"></label>
+    <label>Khối lượng vật 2 <b id="so-m2"></b><input type="range" id="m2" min="1" max="10" step="1" value="1"></label>
+    <label>Độ cao thả h <b id="so-h"></b><input type="range" id="h" min="10" max="80" step="5" value="45"></label>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Quan sát gì?</h2>
+  <ol>
+    <li>Đổi khối lượng hai vật: chúng vẫn chạm đất cùng lúc.</li>
+    <li>Hai đường đồ thị trùng nhau và là đường thẳng: cứ mỗi giây, vận tốc tăng thêm 9,8 m/s.</li>
+    <li>Tăng h từ 20 m lên 80 m (gấp 4): thời gian rơi chỉ tăng gấp 2.</li>
+  </ol>
+</section>
+
+<section class="card">
+  <h2>1. Sự rơi trong không khí</h2>
+  <p>Trong không khí, các vật rơi nhanh chậm khác nhau là do <strong>lực cản của không khí</strong>, không phải do vật nặng hay nhẹ. Lực cản càng nhỏ so với trọng lực thì vật rơi càng nhanh.</p>
+</section>
+
+<section class="card">
+  <h2>2. Sự rơi tự do</h2>
+  <p><strong>Rơi tự do</strong> là sự rơi chỉ dưới tác dụng của trọng lực. Nếu lực cản không khí rất nhỏ so với trọng lượng của vật thì cũng coi là rơi tự do.</p>
+  <p>Đặc điểm của chuyển động rơi tự do:</p>
+  <ul>
+    <li>Phương thẳng đứng, chiều từ trên xuống.</li>
+    <li>Là chuyển động thẳng nhanh dần đều.</li>
+    <li>Ở cùng một nơi trên Trái Đất và gần mặt đất, mọi vật rơi tự do với cùng một gia tốc $g$, gọi là gia tốc rơi tự do. Giá trị của $g$ phụ thuộc vĩ độ và độ cao, thường lấy $g \approx 9{,}8\ \mathrm{m/s^2}$.</li>
+  </ul>
+</section>
+
+<section class="card">
+  <h2>3. Công thức rơi tự do</h2>
+  <p>Khi vật được thả nhẹ ($v_0 = 0$), chọn chiều dương hướng xuống:</p>
+  $$v = g\,t$$
+  $$s = \frac{1}{2}\,g\,t^2$$
+  $$v^2 = 2\,g\,s$$
+  <p>Thả từ độ cao $h$ thì thời gian rơi và vận tốc lúc chạm đất là:</p>
+  $$t = \sqrt{\frac{2h}{g}} \qquad v = \sqrt{2gh}$$
+  <p>Các công thức này không chứa khối lượng $m$.</p>
+</section>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const g = 9.8; // m/s²
+  let t = 0, truoc = 0, dangDung = false;
+  const tRoi = () => Math.sqrt(2 * $('h').value / g);
+
+  function tha() { t = 0; dangDung = false; }
+  $('lai').onclick = tha;
+  $('dung').onclick = () => { dangDung = !dangDung; };
+  $('h').oninput = tha;
+  // Đang rơi mà đổi khối lượng thì chuyển động không đổi; đã chạm đất thì thả lại để so sánh
+  $('m1').oninput = $('m2').oninput = () => { if (t >= tRoi()) tha(); };
+
+  function ve(luc) {
+    const m1 = +$('m1').value, m2 = +$('m2').value, h = +$('h').value, T = tRoi();
+    if (!dangDung) t = Math.min(T, t + Math.min(0.05, (luc - truoc) / 1000 || 0)); // chạy đúng thời gian thật
+    truoc = luc;
+    const v = g * t, s = g * t * t / 2, xong = t >= T;
+    $('so-m1').textContent = m1 + ' kg'; $('so-m2').textContent = m2 + ' kg'; $('so-h').textContent = h + ' m';
+    $('dung').textContent = dangDung ? 'Tiếp tục' : 'Tạm dừng'; $('dung').disabled = xong; $('dung').style.opacity = xong ? 0.45 : 1;
+
+    const [ctx, W, H] = khungVe($('hinh'));
+    const dat = H - 36, dinh = 84, trai = Math.min(W * 0.44, 300);
+
+    // Hai vật rơi: đáy hai vật luôn ngang nhau
+    const day = dinh + s / h * (dat - dinh);
+    duong(ctx, 4, dat, trai, dat, color('mut'), 3);
+    muiTen(ctx, 12, dinh, 12, dat - 2, color('mut'), 1.5); duong(ctx, 6, dinh, 18, dinh, color('mut'), 1.5);
+    chu(ctx, 'h = ' + h + ' m', 4, 14, color('mut'), 'left', 13);
+    duong(ctx, 22, day, trai, day, color('line'), 1.5, [4, 4]);
+    [[trai * 0.36, m1, '1', 'red'], [trai * 0.77, m2, '2', 'blue']].forEach(([x, m, ten, mau]) => {
+      const R = 8.5 * Math.cbrt(m), y = day - R; // cùng chất nên thể tích tỉ lệ với khối lượng
+      cham(ctx, x, y, R, color(mau));
+      ctx.fillStyle = color('card'); ctx.font = '600 13px Lexend, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(ten, x, y + 1);
+      chu(ctx, m + ' kg', x, y - R - 11, color('ink'), 'center', 13);
+      if (v > 4) { muiTen(ctx, x + R + 6, y, x + R + 6, y + v * 0.8, color('teal'), 3); chu(ctx, 'v', x + R + 6, y + v * 0.8 + 9, color('teal'), 'center', 13); }
+    });
+
+    // Đồ thị v theo t. Trục giữ nguyên khi đổi h để thấy độ dốc không đổi
+    const gl = trai + 38, gr = W - 8;
+    const X = a => gl + a / 4.4 * (gr - gl), Y = b => dat - b / 40 * (dat - dinh);
+    [10, 20, 30, 40].forEach(b => { duong(ctx, gl, Y(b), gr, Y(b), color('line'), 1); chu(ctx, b, gl - 7, Y(b), color('mut'), 'right', 12); });
+    [1, 2, 3].forEach(a => { duong(ctx, X(a), dat, X(a), dat + 4, color('mut'), 1.5); chu(ctx, a, X(a), dat + 17, color('mut'), 'center', 12); });
+    muiTen(ctx, gl, dat, gl, dinh - 22, color('mut'), 1.5); muiTen(ctx, gl, dat, gr, dat, color('mut'), 1.5);
+    chu(ctx, 'v (m/s)', gl - 28, 50, color('mut'), 'left', 12.5); chu(ctx, 't (s)', gr, dat + 17, color('mut'), 'right', 12.5);
+    chu(ctx, '0', gl - 7, dat + 8, color('mut'), 'right', 12);
+    duong(ctx, gl, dat, X(T), Y(g * T), color('line'), 3);
+    duong(ctx, gl, dat, X(t), Y(v), color('red'), 7);
+    duong(ctx, gl, dat, X(t), Y(v), color('blue'), 3, [8, 7]);
+    cham(ctx, X(t), Y(v), 7, color('orange'));
+    chu(ctx, 't = ' + so(t) + ' s', gl - 28, 14, color('ink'), 'left', 13.5);
+    chu(ctx, 'v = ' + so(v) + ' m/s', gl - 28, 32, color('ink'), 'left', 13.5);
+    chu(ctx, 'đường 1 và 2', gr, dat - 34, color('mut'), 'right', 12); chu(ctx, 'trùng nhau', gr, dat - 17, color('mut'), 'right', 12);
+
+    const cau = xong ? `Hai vật chạm đất cùng lúc, sau ${so(T)} s, với cùng vận tốc ${so(g * T)} m/s.`
+      : dangDung ? 'Đang dừng: hai vật ở cùng độ cao và có cùng vận tốc.'
+      : 'Đang rơi: hai vật luôn ngang nhau và nhanh dần đều.' + (m1 === m2 ? '' : ' Vật nặng không rơi nhanh hơn.');
+    if ($('mo-ta').textContent !== cau) $('mo-ta').textContent = cau;
+    requestAnimationFrame(ve);
+  }
+  requestAnimationFrame(ve);
+</script>
+</body>
+</html>
