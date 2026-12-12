@@ -1296,9 +1296,10 @@ QUY TẮC BẮT BUỘC:
               ? `<span style="color:var(--${right ? 'ok' : 'bad'});font-weight:600">${part === 'part2' ? `${d?.correctCount || 0}/${(q.statements || []).length} ý, ${fmtNum(d?.earned || 0)} điểm` : right ? 'Đúng' : 'Sai'}</span>`
               : `<button type="button" class="l-flag" data-flag aria-pressed="${!!UI.examFlags[q.id]}">${UI.examFlags[q.id] ? 'Đã đánh dấu' : 'Đánh dấu'}</button>`}
           </div>
-          <div class="l-qt">
+         <div class="l-qt">
             ${rich(q.question)}
             ${q.svgGraph ? renderWaveSvgGraph() : ''}
+            ${q.chart ? renderQuestionChart(q.chart) : ''}
             ${q.imageUrl ? `<img src="${escapeHtml(q.imageUrl)}" alt="Hình của câu ${no}" onerror="this.outerHTML = '<p class=l-err>Không tải được hình của câu này.${preview ? '' : ' Em báo thầy cô nhé.'}</p>'" />` : ''}
           </div>
           ${body}
