@@ -1617,7 +1617,7 @@ QUY TẮC BẮT BUỘC:
          <div class="l-qt">
             ${rich(q.question)}
             ${q.svgGraph ? renderWaveSvgGraph() : ''}
-            ${q.chart ? renderQuestionChart(q.chart, preview) : ''}
+            ${q.chart && !q.imageUrl ? renderQuestionChart(q.chart, preview) : ''}
             ${String(q.imageUrl || '').startsWith('lah-img:') ? `<img data-essay-img="${escapeHtml(q.imageUrl.slice(8))}" alt="Hình của câu ${no}" />` : ''}
             ${q.imageUrl && !q.imageUrl.startsWith('lah-img:') ? `<img src="${escapeHtml(q.imageUrl)}" alt="Hình của câu ${no}" onerror="this.outerHTML = '<p class=l-err>Không tải được hình của câu này.${preview ? '' : ' Em báo thầy cô nhé.'}</p>'" />` : ''}
           </div>
