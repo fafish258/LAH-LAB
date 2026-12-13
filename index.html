@@ -151,6 +151,10 @@
     .l-tf button:hover { border-color: var(--acc); }
     .l-tf button[aria-pressed=true] { background: var(--acc); border-color: var(--acc); color: var(--on); font-weight: 600; }
     .l-tf .l-note { flex: none; width: 130px; text-align: right; font-size: 14px; font-weight: 600; }
+    .l-imgs { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+    .l-imgs figure { display: grid; gap: 2px; justify-items: start; }
+    .l-imgs [data-zoom] { border-radius: 12px; }
+    .l-q .l-imgs img { width: 150px; height: 190px; margin: 0; object-fit: cover; border: 1.5px solid var(--line); }
     .l-short { display: flex; align-items: center; gap: 10px; }
     .l-short .l-field { max-width: 220px; }
     .l-sol { margin-top: 14px; padding: 14px 16px; border-radius: 14px; background: var(--soft); line-height: 1.7; overflow-wrap: anywhere; }
@@ -549,6 +553,17 @@
       "unit": "m/s",
       "explanation": "Lời giải chi tiết từng bước..."
     }
+  ],
+  "part4": [
+    {
+      "id": "p4-1",
+      "dang": "Dạng bài ngắn gọn",
+      "question": "Nội dung câu tự luận",
+      "imageUrl": "",
+      "chart": null,
+      "points": 1,
+      "explanation": "Lời giải chi tiết kèm thang điểm từng bước..."
+    }
   ]
 }
 
@@ -556,7 +571,8 @@ QUY TẮC BẮT BUỘC:
 1. Bọc mọi công thức Toán/Vật lí trong $...$. Trong chuỗi JSON, MỌI dấu gạch chéo ngược của LaTeX PHẢI viết thành \\\\ (ví dụ: "\\\\frac{v}{f}", "\\\\lambda", "\\\\Delta t", "\\\\text{m/s}").
 2. Không xuống dòng trần bên trong chuỗi văn bản của JSON; nếu cần xuống dòng trong lời giải thì dùng \\n.
 3. Với "part1", "answer" là số nguyên từ 0 đến 3 tương ứng A, B, C, D. Với "part3", "answer" là chuỗi số ngắn gọn dùng dấu chấm thập phân (ví dụ "0.8" hoặc "15").
-4. Nếu câu hỏi có đồ thị dao động hoặc sóng hình sin/cos, để "imageUrl": "" và điền cấu hình "chart" gồm xLabel, yLabel, xMin, xMax, yMin, yMax, xTicks, yTicks và series. Câu không có đồ thị thì để "chart": null. ${CHART_GUIDE}`;
+4. Nếu câu hỏi có đồ thị dao động hoặc sóng hình sin/cos, để "imageUrl": "" và điền cấu hình "chart" gồm xLabel, yLabel, xMin, xMax, yMin, yMax, xTicks, yTicks và series. Câu không có đồ thị thì để "chart": null. ${CHART_GUIDE}
+5. Câu tự luận (học sinh phải trình bày lời giải) đưa vào "part4", "points" là điểm tối đa của câu theo đề gốc (ví dụ 1 hoặc 0.5). Đề không có tự luận thì để "part4": [].`;
 
 
      // =========================================================================
@@ -582,7 +598,8 @@ QUY TẮC BẮT BUỘC:
       darkMode: false,
       users: [],
       exams: [],
-      submissions: []
+      submissions: [],
+      pending: [] // mã các bài nộp có tự luận chưa chấm
     };
 
     const UI = {
@@ -992,6 +1009,7 @@ QUY TẮC BẮT BUỘC:
         return;
       }
       setServerData(data);
+      await loadPending();
       applyRoute();
     }
 
@@ -1099,8 +1117,9 @@ QUY TẮC BẮT BUỘC:
         if (location.hash !== hash) return;
         if (!sub.exam) throw new Error('SUBMISSION_NOT_FOUND');
         UI.reviewExam = sub.exam;
+        UI.reviewSubmissionId = id;
         UI.examMode = 'review';
-        UI.examAnswers = { part1: {}, part2: {}, part3: {}, ...sub.answers };
+        UI.examAnswers = { part1: {}, part2: {}, part3: {}, part4: {}, ...sub.answers };
         UI.lastSubmissionResult = sub;
         if (admin) UI.tab = 'xem';
         else UI.activeExamId = sub.examId;
@@ -1134,7 +1153,7 @@ QUY TẮC BẮT BUỘC:
 
     // Đề bị sửa sau khi nộp thì câu mới không có kết quả chấm
     function examChanged(exam, res) {
-      return examQuestions(exam).some(x => !res.details?.[x.part]?.[x.q.id]);
+      return examQuestions(exam).some(x => x.part !== 'part4' && !res.details?.[x.part]?.[x.q.id]);
     }
 
     function setServerData(data) {
@@ -1210,6 +1229,185 @@ QUY TẮC BẮT BUỘC:
     }
 
     // =========================================================================
+    // 4D. ẢNH BÀI TỰ LUẬN (PHẦN IV)
+    // =========================================================================
+    const ESSAY_MAX_IMAGES = 4;
+    const ESSAY = { cache: {}, busy: new Set(), uploading: {} };
+
+    function essayPoints(q) {
+      return Number(q.points) > 0 ? Number(q.points) : 1;
+    }
+
+    function essayPending(exam, res) {
+      return (exam?.part4 || []).length > 0 && !res?.details?.part4Max;
+    }
+
+    async function loadPending() {
+      try { STATE.pending = await callRpc('lah_essay_pending', { p_token: getSessionToken() }) || []; }
+      catch (err) { console.warn('Tải danh sách chờ chấm lỗi:', err); STATE.pending = []; }
+    }
+
+    // Ảnh điện thoại rất nặng: thu về cạnh dài 1600px, JPEG, để tải nhanh và tiết kiệm chỗ
+    async function shrinkImage(file) {
+      const url = URL.createObjectURL(file);
+      try {
+        const img = await new Promise((ok, fail) => {
+          const el = new Image();
+          el.onload = () => ok(el);
+          el.onerror = () => fail(new Error('NOT_IMAGE'));
+          el.src = url;
+        });
+        for (const [side, quality] of [[1600, 0.72], [1200, 0.6], [900, 0.5]]) {
+          const k = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.naturalWidth * k);
+          canvas.height = Math.round(img.naturalHeight * k);
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const data = canvas.toDataURL('image/jpeg', quality);
+          if (data.length < 1400000) return data;
+        }
+        throw new Error('IMAGE_TOO_LARGE');
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+
+    function getEssayImage(id) {
+      if (!ESSAY.cache[id]) {
+        ESSAY.cache[id] = callRpc('lah_essay_image', { p_token: getSessionToken(), p_id: id }).then(r => r.data);
+        ESSAY.cache[id].catch(() => { delete ESSAY.cache[id]; });
+      }
+      return Promise.resolve(ESSAY.cache[id]);
+    }
+
+    function fillEssayImages(root) {
+      root.querySelectorAll('img[data-essay-img]:not([src])').forEach(img => {
+        getEssayImage(img.dataset.essayImg)
+          .then(src => { img.src = src; })
+          .catch(err => {
+            console.warn('Tải ảnh bài làm lỗi:', err);
+            img.alt = 'Không tải được ảnh';
+            img.src = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+          });
+      });
+    }
+
+    function renderEssayBox(qId) {
+      const box = questionBlock(qId)?.querySelector('[data-essay-box]');
+      if (!box) return;
+      const x = examQuestions(currentExam()).find(y => y.q.id === qId);
+      box.innerHTML = essayBody(x, null);
+      fillEssayImages(box);
+    }
+
+    async function addEssayImages(qId, files) {
+      const list = UI.examAnswers.part4[qId] = UI.examAnswers.part4[qId] || [];
+      const room = ESSAY_MAX_IMAGES - list.length - (ESSAY.uploading[qId] || 0);
+      if (files.length > room) showToast(`Mỗi câu tối đa ${ESSAY_MAX_IMAGES} ảnh.`, 'warning');
+      for (const file of files.slice(0, Math.max(0, room))) {
+        const job = (async () => {
+          const data = await shrinkImage(file);
+          const { id } = await callRpc('lah_essay_upload', { p_token: getSessionToken(), p_data: data });
+          ESSAY.cache[id] = data;
+          list.push(id);
+        })();
+        ESSAY.busy.add(job);
+        ESSAY.uploading[qId] = (ESSAY.uploading[qId] || 0) + 1;
+        renderEssayBox(qId);
+        try {
+          await job;
+        } catch (err) {
+          console.warn('Tải ảnh lỗi:', err);
+          const msg = String(err?.message || '');
+          showToast(msg.includes('NOT_IMAGE') ? 'File này không phải ảnh. Em chọn ảnh chụp bài làm nhé.'
+            : isSessionExpired(err) ? 'Phiên đăng nhập đã hết hạn. Em đăng nhập lại rồi tải ảnh nhé.'
+            : 'Chưa tải được ảnh. Em kiểm tra mạng rồi thử lại.', 'error');
+        } finally {
+          ESSAY.busy.delete(job);
+          ESSAY.uploading[qId]--;
+        }
+        answerChanged(qId);
+        renderEssayBox(qId);
+      }
+    }
+
+    // shortcut: ảnh bị xoá khỏi bài vẫn nằm trong bảng lah_essay_images; cần dọn định kỳ nếu cơ sở dữ liệu đầy
+    function removeEssayImage(qId, imgId) {
+      UI.examAnswers.part4[qId] = (UI.examAnswers.part4[qId] || []).filter(id => id !== imgId);
+      answerChanged(qId);
+      renderEssayBox(qId);
+    }
+
+    function zoomEssayImage(id) {
+      openBox(`<img data-essay-img="${escapeHtml(id)}" alt="Ảnh bài làm" style="width:100%;border-radius:12px;background:#fff" /><button class="l-btn ghost" onclick="closeModal()">Đóng</button>`);
+      const root = document.getElementById('modal-root');
+      root.querySelector('.l-box').style.maxWidth = '900px';
+      fillEssayImages(root);
+    }
+
+    function essayImages(ids, editable) {
+      return `<div class="l-imgs">${ids.map(id => `
+        <figure>
+          <button type="button" data-zoom="${escapeHtml(id)}" aria-label="Phóng to ảnh"><img data-essay-img="${escapeHtml(id)}" alt="Ảnh bài làm" /></button>
+          ${editable ? `<button type="button" class="l-link" data-del-img="${escapeHtml(id)}">Xoá ảnh</button>` : ''}
+        </figure>`).join('')}</div>`;
+    }
+
+    // Phần thân câu tự luận: học sinh làm bài, học sinh xem lại, giáo viên chấm
+    function essayBody(x, res) {
+      const { q, no } = x;
+      const ids = UI.examAnswers.part4?.[q.id] || [];
+      const pts = essayPoints(q);
+      if (!res) {
+        const busy = ESSAY.uploading[q.id] || 0;
+        return `
+          ${essayImages(ids, true)}
+          ${ids.length + busy < ESSAY_MAX_IMAGES ? `<label class="l-btn ghost">${ids.length ? 'Thêm ảnh' : 'Chụp hoặc chọn ảnh bài làm'}<input type="file" accept="image/*" multiple class="sr-only" data-essay="${escapeHtml(q.id)}" aria-label="Tải ảnh bài làm câu ${no}" /></label>` : ''}
+          <p class="l-mut" role="status" style="margin-top:8px">${busy ? `Đang tải ${busy} ảnh lên, em chờ chút nhé...` : `Viết bài ra giấy, chụp rõ nét, tối đa ${ESSAY_MAX_IMAGES} ảnh.`}</p>`;
+      }
+      const d = res.details?.part4?.[q.id];
+      const imgs = ids.length ? essayImages(ids, false) : '<p class="l-mut">Không nộp ảnh nào.</p>';
+      if (getCurrentUser()?.role === 'admin') {
+        return `${imgs}
+          <div class="l-fields" style="margin-top:12px">
+            <label>Điểm câu ${no}, tối đa ${fmtNum(pts)}
+              <input class="l-field" style="max-width:160px" type="text" inputmode="decimal" data-grade="${escapeHtml(q.id)}" value="${d ? fmtNum(d.earned) : ''}" placeholder="Ví dụ 0,75" /></label>
+            <label>Nhận xét cho học sinh (không bắt buộc)
+              <textarea class="l-field" style="height:90px;font:inherit" data-comment="${escapeHtml(q.id)}">${escapeHtml(d?.comment || '')}</textarea></label>
+          </div>`;
+      }
+      return `${imgs}
+        ${d ? `${d.comment ? `<div class="l-sol"><strong>Thầy cô nhận xét.</strong> ${escapeHtml(d.comment)}</div>` : ''}`
+          : '<p class="l-mut" style="color:var(--flag)">Thầy cô đang chấm câu này.</p>'}`;
+    }
+
+    async function saveEssayGrades() {
+      const exam = UI.reviewExam;
+      const grades = {};
+      const bad = [];
+      examQuestions(exam).filter(x => x.part === 'part4').forEach(x => {
+        const raw = document.querySelector(`[data-grade="${CSS.escape(x.q.id)}"]`)?.value.trim().replace(',', '.') ?? '';
+        const n = Number(raw);
+        if (raw === '' || !(n >= 0 && n <= essayPoints(x.q))) bad.push(`câu ${x.no} (từ 0 đến ${fmtNum(essayPoints(x.q))})`);
+        grades[x.q.id] = { earned: n, comment: document.querySelector(`[data-comment="${CSS.escape(x.q.id)}"]`)?.value.trim() || '' };
+      });
+      if (bad.length) {
+        return openBox(`<h3>Chưa lưu được</h3><p>Bạn nhập điểm cho ${bad.join(', ')}.</p><button class="l-btn" onclick="closeModal()">Đóng</button>`);
+      }
+      const ok = await adminRun('Lưu điểm tự luận', async () => {
+        const r = await callRpc('lah_admin_grade_essay', { p_token: getSessionToken(), p_submission_id: UI.reviewSubmissionId, p_grades: grades });
+        Object.assign(UI.lastSubmissionResult, r);
+        await refreshAdmin();
+      });
+      if (!ok) return;
+      renderApp();
+      showToast('Đã lưu điểm tự luận.', 'success');
+    }
+
+    // =========================================================================
     // 9A. HÀM DÙNG CHUNG CHO BÀI TẬP
     // =========================================================================
     function studentExams(user) {
@@ -1236,7 +1434,7 @@ QUY TẮC BẮT BUỘC:
       const draft = loadDraft(exam.id);
       UI.activeExamId = exam.id;
       UI.examMode = 'taking';
-      UI.examAnswers = { part1: {}, part2: {}, part3: {}, ...draft?.answers };
+      UI.examAnswers = { part1: {}, part2: {}, part3: {}, part4: {}, ...draft?.answers };
       UI.examFlags = draft?.flags || {};
       UI.examSecondsLeft = draft ? draft.secondsLeft : (exam.durationMinutes || 30) * 60;
       UI.lastSubmissionResult = null;
@@ -1253,7 +1451,7 @@ QUY TẮC BẮT BUỘC:
     }
 
     function examQuestions(exam) {
-      return [['part1', 'I'], ['part2', 'II'], ['part3', 'III']].flatMap(([part, roman]) =>
+      return [['part1', 'I'], ['part2', 'II'], ['part3', 'III'], ['part4', 'IV']].flatMap(([part, roman]) =>
         (exam[part] || []).map((q, i) => ({ part, roman, q, no: q.originalNo || i + 1 })));
     }
 
@@ -1261,12 +1459,14 @@ QUY TẮC BẮT BUỘC:
       const a = UI.examAnswers[part]?.[q.id];
       if (part === 'part1') return a !== undefined ? 'done' : '';
       if (part === 'part3') return String(a || '').trim() ? 'done' : '';
+      if (part === 'part4') return (a || []).length ? 'done' : '';
       const n = Object.keys(a || {}).length;
       return n === 0 ? '' : n >= (q.statements || []).length ? 'done' : 'part';
     }
 
     function questionRight({ part, q }, res) {
       const d = res?.details?.[part]?.[q.id];
+      if (part === 'part4') return !!d && d.earned >= d.points;
       return part === 'part2' ? d?.correctCount === (q.statements || []).length : !!d?.isCorrect;
     }
 
@@ -1293,10 +1493,13 @@ QUY TẮC BẮT BUỘC:
       });
       document.querySelectorAll('[data-goto]').forEach(btn => {
         const x = qs.find(y => y.q.id === btn.dataset.goto);
-        const st = review ? (questionRight(x, UI.lastSubmissionResult) ? 'right' : 'wrong') : questionState(x);
+        const res = UI.lastSubmissionResult;
+        const st = !review ? questionState(x)
+          : x.part === 'part4' && !res?.details?.part4?.[x.q.id] ? 'wait'
+          : questionRight(x, res) ? 'right' : 'wrong';
         const flagged = !review && UI.examFlags[x.q.id];
         btn.className = `${st} ${flagged ? 'flag' : ''}`;
-        const label = { right: 'đúng', wrong: 'sai', done: 'đã làm', part: 'làm dở' }[st] || 'chưa làm';
+        const label = { right: 'đúng', wrong: 'sai', done: 'đã làm', part: 'làm dở', wait: 'chờ chấm' }[st] || 'chưa làm';
         btn.setAttribute('aria-label', `Phần ${x.roman} câu ${x.no}, ${label}${flagged ? ', đã đánh dấu' : ''}`);
       });
       const block = qId !== undefined && questionBlock(qId);
@@ -1314,9 +1517,11 @@ QUY TẮC BẮT BUỘC:
       const d = btn.dataset;
       if (d.exam !== undefined) return startExam(d.exam);
       if (d.goto !== undefined) return scrollToQuestion(d.goto);
+      if (d.zoom !== undefined) return zoomEssayImage(d.zoom);
       const qId = btn.closest('[data-block]')?.dataset.block;
       if (qId === undefined || UI.examMode === 'review') return;
-      if (d.pick !== undefined) setPart1Answer(qId, Number(d.pick));
+      if (d.delImg !== undefined) removeEssayImage(qId, d.delImg);
+      else if (d.pick !== undefined) setPart1Answer(qId, Number(d.pick));
       else if (d.st !== undefined) setPart2Answer(qId, d.st, d.val === '1');
       else if (d.flag !== undefined) toggleFlagQuestion(qId);
     }
@@ -1325,7 +1530,7 @@ QUY TẮC BẮT BUỘC:
 
     function renderExamNav() {
       const qs = examQuestions(currentExam());
-      return `<nav class="l-nav" aria-label="Danh sách câu">${['I', 'II', 'III'].map(r => {
+      return `<nav class="l-nav" aria-label="Danh sách câu">${['I', 'II', 'III', 'IV'].map(r => {
         const list = qs.filter(x => x.roman === r);
         return list.length ? `<h4>Phần ${r}</h4><div>${list.map(x => `<button type="button" data-goto="${escapeHtml(x.q.id)}">${x.no}</button>`).join('')}</div>` : '';
       }).join('')}</nav>`;
@@ -1378,6 +1583,10 @@ QUY TẮC BẮT BUỘC:
                 </div>`}
           </div>`;
         }).join('');
+      } else if (part === 'part4') {
+        body = preview
+          ? `<p class="l-mut">Tự luận, tối đa ${fmtNum(essayPoints(q))} điểm. Học sinh chụp ảnh bài làm để nộp, bạn chấm tay.</p>`
+          : `<div data-essay-box>${essayBody(x, review ? res : null)}</div>`;
       } else {
         const val = UI.examAnswers.part3?.[q.id] || '';
         const unit = q.unit ? ` ${escapeHtml(q.unit)}` : '';
@@ -1390,7 +1599,9 @@ QUY TẮC BẮT BUỘC:
         <section class="l-q" data-block="${escapeHtml(q.id)}">
           <div class="l-qh">
             <b>Câu ${no}</b>
-            ${preview ? `<span class="l-mut">${escapeHtml(q.dang || 'Chưa ghi dạng')}</span>` : review
+            ${preview ? `<span class="l-mut">${escapeHtml(q.dang || 'Chưa ghi dạng')}</span>` : review && part === 'part4'
+              ? `<span style="color:var(--${!d ? 'flag' : right ? 'ok' : 'bad'});font-weight:600">${d ? `${fmtNum(d.earned)}/${fmtNum(d.points)} điểm` : `Chờ chấm, tối đa ${fmtNum(essayPoints(q))} điểm`}</span>`
+              : review
               ? `<span style="color:var(--${right ? 'ok' : 'bad'});font-weight:600">${part === 'part2' ? `${d?.correctCount || 0}/${(q.statements || []).length} ý, ${fmtNum(d?.earned || 0)} điểm` : right ? 'Đúng' : 'Sai'}</span>`
               : `<button type="button" class="l-flag" data-flag aria-pressed="${!!UI.examFlags[q.id]}">${UI.examFlags[q.id] ? 'Đã đánh dấu' : 'Đánh dấu'}</button>`}
           </div>
@@ -1420,9 +1631,10 @@ QUY TẮC BẮT BUỘC:
       const exam = currentExam();
       const wrong = examQuestions(exam).filter(x => !questionRight(x, UI.lastSubmissionResult));
       const pick = part => wrong.filter(x => x.part === part).map(x => ({ ...x.q, originalNo: x.no }));
-      UI.practiceExam = { ...exam, part1: pick('part1'), part2: pick('part2'), part3: pick('part3') };
+      // Tự luận cần thầy cô chấm nên không đưa vào lượt luyện lại
+      UI.practiceExam = { ...exam, part1: pick('part1'), part2: pick('part2'), part3: pick('part3'), part4: [] };
       UI.examMode = 'practice';
-      UI.examAnswers = { part1: {}, part2: {}, part3: {} };
+      UI.examAnswers = { part1: {}, part2: {}, part3: {}, part4: {} };
       UI.examFlags = {};
       renderApp();
       window.scrollTo(0, 0);
@@ -1826,6 +2038,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
         root.innerHTML = renderTopNavbar(user) + renderStudentWorkspace(user);
       }
       renderKaTeX(root);
+      fillEssayImages(root);
       fillLessonFrame();
       window.scrollTo(0, scrollY);
 
@@ -4071,6 +4284,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
                 </div>
                 <p class="l-mut">${examQuestions(ex).length} câu, ${ex.durationMinutes || 30} phút</p>
                 <p class="l-state">${draft ? `<span style="color:var(--flag)">Đang làm dở, còn ${formatTime(draft.secondsLeft)}</span>` : done}</p>
+                ${subs.some(s => STATE.pending.includes(s.id)) ? '<p class="l-mut" style="color:var(--flag)">Phần tự luận đang chờ thầy cô chấm, điểm trên chưa gồm tự luận.</p>' : ''}
                 ${subs.length > 1 ? `
                   <details>
                     <summary>Đã làm ${subs.length} lần</summary>
@@ -4138,6 +4352,9 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
       saveDraft();
       openBox('<h3>Đang nộp bài...</h3><p class="l-mut">Em chờ một chút, đừng đóng trang nhé.</p>', true);
       try {
+        // Chờ ảnh tự luận đang tải dở để không mất ảnh
+        await Promise.allSettled([...ESSAY.busy]);
+        saveDraft();
         const res = await callRpc('lah_submit_exam', {
           p_token: getSessionToken(),
           p_exam_id: exam.id,
@@ -4148,6 +4365,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
         const idx = STATE.exams.findIndex(e => e.id === exam.id);
         if (idx >= 0 && res.fullExam) STATE.exams[idx] = res.fullExam;
         if (res.submission) STATE.submissions.unshift(res.submission);
+        if (res.submission && (exam.part4 || []).length) STATE.pending.push(res.submission.id);
         showResult({ score: res.score, maxScore: res.maxScore, details: res.details });
       } catch (err) {
         console.warn('Nộp bài lỗi:', err);
@@ -4292,8 +4510,11 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
       const heads = {
         part1: ['Phần I. Chọn một đáp án', '0,25 điểm mỗi câu'],
         part2: ['Phần II. Đúng hay Sai', 'Đúng 1 ý được 0,1 điểm, 2 ý 0,25, 3 ý 0,5, cả 4 ý 1 điểm'],
-        part3: ['Phần III. Trả lời ngắn', '0,25 điểm mỗi câu']
+        part3: ['Phần III. Trả lời ngắn', '0,25 điểm mỗi câu'],
+        part4: ['Phần IV. Tự luận', 'Em trình bày lời giải ra giấy, chụp ảnh rồi tải lên. Thầy cô chấm sau khi em nộp.']
       };
+      const autoWrong = qs.some(x => x.part !== 'part4' && !questionRight(x, res));
+      const waiting = review && !UI.practiceExam && essayPending(exam, res);
       return `
         <header class="l-top">
           <a class="l-btn ghost" href="#bai-tap">${review ? 'Về bài tập' : 'Thoát'}</a>
@@ -4310,10 +4531,10 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
             <h1 class="l-h1">${escapeHtml(exam.title)}</h1>
             ${review && res ? `
               <section class="l-score">
-                <strong>${score10(res.score, res.maxScore)}/10</strong>
-                <span>${res.submittedAt ? `Nộp lúc ${escapeHtml(res.submittedAt)}<br>` : ''}Đúng ${right} trên ${qs.length} câu<br>${UI.practiceExam ? 'Lần luyện này không tính vào bảng điểm' : `${fmtNum(res.score)}/${fmtNum(res.maxScore)} điểm gốc`}</span>
+                <strong>${waiting ? 'Chờ chấm' : `${score10(res.score, res.maxScore)}/10`}</strong>
+                <span>${res.submittedAt ? `Nộp lúc ${escapeHtml(res.submittedAt)}<br>` : ''}Đúng ${right} trên ${qs.length} câu<br>${UI.practiceExam ? 'Lần luyện này không tính vào bảng điểm' : `${fmtNum(res.score)}/${fmtNum(res.maxScore)} điểm gốc`}${waiting ? '<br><strong>Điểm trên là phần trắc nghiệm. Thầy cô đang chấm tự luận</strong>' : ''}</span>
                 <span class="l-row">
-                  ${right < qs.length ? '<button class="l-btn" onclick="startPracticeWrong()">Làm lại câu sai</button>' : ''}
+                  ${autoWrong ? '<button class="l-btn" onclick="startPracticeWrong()">Làm lại câu sai</button>' : ''}
                   ${studentExams(getCurrentUser()).some(e => e.id === UI.activeExamId) ? `<button class="l-btn ghost" data-exam="${escapeHtml(UI.activeExamId)}">Làm lại cả đề</button>` : ''}
                 </span>
               </section>
@@ -4398,6 +4619,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
 
     async function refreshAdmin() {
       setServerData(await callRpc('lah_get_bootstrap', { p_token: getSessionToken() }));
+      await loadPending();
     }
 
     function goAdmin(hash) {
@@ -4625,7 +4847,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
       const noTag = [];
       const noSolution = [];
       const filled = v => String(v ?? '').trim() !== '';
-      [['part1', 'I'], ['part2', 'II'], ['part3', 'III']].forEach(([part, roman]) => {
+      [['part1', 'I'], ['part2', 'II'], ['part3', 'III'], ['part4', 'IV']].forEach(([part, roman]) => {
         if (exam[part] == null) exam[part] = [];
         if (!Array.isArray(exam[part])) {
           errors.push(`Phần ${roman} sai cấu trúc.`);
@@ -4667,6 +4889,10 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
               else if (['false', 'sai', 's'].includes(v)) st.answer = false;
               else errors.push(`${name}, ý ${st.key}: chưa ghi Đúng hay Sai.`);
             });
+          } else if (part === 'part4') {
+            const pts = Number(String(q.points ?? '').replace(',', '.'));
+            if (!(pts > 0 && pts <= 10)) errors.push(`${name}: "points" (điểm tối đa) phải là số lớn hơn 0, ví dụ 1 hoặc 0.5.`);
+            else q.points = pts;
           } else {
             q.answer = String(q.answer ?? '').trim();
             if (!q.answer) errors.push(`${name}: thiếu đáp số.`);
@@ -5020,8 +5246,20 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
             <a href="#ket-qua" ${UI.resultView ? '' : 'aria-current="page"'}>Bảng điểm</a>
             <a href="#ket-qua/dang" ${UI.resultView ? 'aria-current="page"' : ''}>Dạng hay sai</a>
           </div>
+          ${renderEssayQueue()}
           ${table}
         </main>`;
+    }
+
+    // Bài có tự luận chưa chấm, mọi khối, cũ nhất trước
+    function renderEssayQueue() {
+      const subs = STATE.submissions.filter(s => STATE.pending.includes(s.id)).reverse();
+      if (!subs.length) return '';
+      return `
+        <div class="l-notice">
+          <strong>${subs.length} bài có phần tự luận chờ chấm</strong>
+          <ul>${subs.slice(0, 20).map(s => `<li><a class="l-link" style="padding:0" href="#xem/${s.id}">${escapeHtml(s.studentName)}, khối ${s.grade}: ${escapeHtml(s.examTitle || s.examId)}</a> <span class="l-mut">(${escapeHtml(s.submittedAt)})</span></li>`).join('')}${subs.length > 20 ? `<li>và ${subs.length - 20} bài nữa</li>` : ''}</ul>
+        </div>`;
     }
 
     async function loadTagData() {
@@ -5095,11 +5333,15 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
             <h1 class="l-h1">Bài làm của ${escapeHtml(res.studentName)}</h1>
             <p class="l-mut">${escapeHtml(exam.title)}. Nộp lúc ${escapeHtml(res.submittedAt)}</p>
             <section class="l-score">
-              <strong>${score10(res.score, res.maxScore)}/10</strong>
-              <span>Đúng ${qs.filter(x => questionRight(x, res)).length} trên ${qs.length} câu<br>${fmtNum(res.score)}/${fmtNum(res.maxScore)} điểm gốc</span>
+              <strong>${essayPending(exam, res) ? 'Chờ chấm' : `${score10(res.score, res.maxScore)}/10`}</strong>
+              <span>Đúng ${qs.filter(x => questionRight(x, res)).length} trên ${qs.length} câu<br>${fmtNum(res.score)}/${fmtNum(res.maxScore)} điểm gốc${essayPending(exam, res) ? '<br><strong>Chưa gồm điểm tự luận</strong>' : ''}</span>
             </section>
             ${examChanged(exam, res) ? `<p class="l-notice">${EXAM_CHANGED}</p>` : ''}
             ${qs.map((x, i) => `${i === 0 || qs[i - 1].part !== x.part ? `<h2 class="l-part">Phần ${x.roman}</h2>` : ''}${renderQuestion(x, res)}`).join('')}
+            ${(exam.part4 || []).length ? `
+              <div class="l-row" style="padding-top:20px">
+                <button class="l-btn" onclick="saveEssayGrades()">${essayPending(exam, res) ? 'Lưu điểm tự luận' : 'Lưu lại điểm tự luận'}</button>
+              </div>` : ''}
           </main>
           <aside class="l-side"><strong data-progress></strong>${renderExamNav()}</aside>
         </div>`;
@@ -5216,6 +5458,11 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
       document.addEventListener('click', handleExamClick);
       document.addEventListener('input', e => {
         if (e.target.dataset.short !== undefined) setPart3Answer(e.target.dataset.short, e.target.value);
+      });
+      document.addEventListener('change', e => {
+        if (e.target.dataset?.essay === undefined) return;
+        addEssayImages(e.target.dataset.essay, [...e.target.files]);
+        e.target.value = '';
       });
       if (getSessionToken()) {
         document.getElementById('app').innerHTML = '<div class="l-wait"><p class="l-mut">Đang tải dữ liệu...</p></div>';
