@@ -155,6 +155,13 @@
     .l-imgs figure { display: grid; gap: 2px; justify-items: start; }
     .l-imgs [data-zoom] { border-radius: 12px; }
     .l-q .l-imgs img { width: 150px; height: 190px; margin: 0; object-fit: cover; border: 1.5px solid var(--line); }
+    .l-imgctl { padding: 10px 0 6px; }
+    .l-pickimg { padding: 6px; border: 1.5px solid var(--line); border-radius: 12px; background: #fff; }
+    .l-pickimg:hover { border-color: var(--acc); }
+    .l-pickimg img { display: block; max-width: 200px; max-height: 160px; }
+    .l-crop-page { position: relative; margin-bottom: 12px; touch-action: none; cursor: crosshair; user-select: none; }
+    .l-crop-page canvas { display: block; width: 100%; height: auto; border: 1px solid var(--line); }
+    .l-crop-sel { position: absolute; border: 2px solid var(--acc); background: rgba(20, 139, 131, .15); pointer-events: none; }
     .l-short { display: flex; align-items: center; gap: 10px; }
     .l-short .l-field { max-width: 220px; }
     .l-sol { margin-top: 14px; padding: 14px 16px; border-radius: 14px; background: var(--soft); line-height: 1.7; overflow-wrap: anywhere; }
@@ -519,6 +526,7 @@
       "id": "p1-1",
       "dang": "Dạng bài ngắn gọn",
       "question": "Nội dung câu hỏi (công thức bọc trong dấu $...$)",
+      "hasImage": false,
       "imageUrl": "",
       "chart": null,
       "options": ["Phương án A", "Phương án B", "Phương án C", "Phương án D"],
@@ -572,7 +580,8 @@ QUY TẮC BẮT BUỘC:
 2. Không xuống dòng trần bên trong chuỗi văn bản của JSON; nếu cần xuống dòng trong lời giải thì dùng \\n.
 3. Với "part1", "answer" là số nguyên từ 0 đến 3 tương ứng A, B, C, D. Với "part3", "answer" là chuỗi số ngắn gọn dùng dấu chấm thập phân (ví dụ "0.8" hoặc "15").
 4. Nếu câu hỏi có đồ thị dao động hoặc sóng hình sin/cos, để "imageUrl": "" và điền cấu hình "chart" gồm xLabel, yLabel, xMin, xMax, yMin, yMax, xTicks, yTicks và series. Câu không có đồ thị thì để "chart": null. ${CHART_GUIDE}
-5. Câu tự luận (học sinh phải trình bày lời giải) đưa vào "part4", "points" là điểm tối đa của câu theo đề gốc (ví dụ 1 hoặc 0.5). Đề không có tự luận thì để "part4": [].`;
+5. Câu tự luận (học sinh phải trình bày lời giải) đưa vào "part4", "points" là điểm tối đa của câu theo đề gốc (ví dụ 1 hoặc 0.5). Đề không có tự luận thì để "part4": [].
+6. Ở MỌI phần, câu nào trong đề gốc có hình vẽ, sơ đồ, ảnh minh hoạ (trừ đồ thị đã chuyển sang "chart") thì ghi "hasImage": true, còn lại ghi "hasImage": false. Luôn để "imageUrl": "", web sẽ tự cắt hình từ file PDF. Giữ đúng số thứ tự câu như đề gốc để hình được gắn đúng câu.`;
 
 
      // =========================================================================
@@ -1609,7 +1618,8 @@ QUY TẮC BẮT BUỘC:
             ${rich(q.question)}
             ${q.svgGraph ? renderWaveSvgGraph() : ''}
             ${q.chart ? renderQuestionChart(q.chart, preview) : ''}
-            ${q.imageUrl ? `<img src="${escapeHtml(q.imageUrl)}" alt="Hình của câu ${no}" onerror="this.outerHTML = '<p class=l-err>Không tải được hình của câu này.${preview ? '' : ' Em báo thầy cô nhé.'}</p>'" />` : ''}
+            ${String(q.imageUrl || '').startsWith('lah-img:') ? `<img data-essay-img="${escapeHtml(q.imageUrl.slice(8))}" alt="Hình của câu ${no}" />` : ''}
+            ${q.imageUrl && !q.imageUrl.startsWith('lah-img:') ? `<img src="${escapeHtml(q.imageUrl)}" alt="Hình của câu ${no}" onerror="this.outerHTML = '<p class=l-err>Không tải được hình của câu này.${preview ? '' : ' Em báo thầy cô nhé.'}</p>'" />` : ''}
           </div>
           ${body}
           ${(review || preview) && q.explanation ? `<div class="l-sol"><strong>Lời giải.</strong> ${rich(q.explanation)}</div>` : ''}
@@ -4796,6 +4806,426 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
       showToast('Đã xóa đề.', 'success');
     }
 
+    // ---------- Hình trong đề: tự tách từ file PDF ----------
+    // Đọc PDF ngay trên máy giáo viên. Hình dạng ảnh được cắt ra rồi gắn vào câu đứng ngay trước nó.
+    const PDFJS_URL = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/';
+    const PDF_SCALE = 2;
+    const PART_KEYS = ['part1', 'part2', 'part3', 'part4'];
+    const PDF = { lib: null, doc: null, name: '', found: [], manual: {}, pages: {}, note: '' };
+
+    async function loadPdfJs() {
+      const lib = await import(PDFJS_URL + 'pdf.min.mjs');
+      lib.GlobalWorkerOptions.workerSrc = PDFJS_URL + 'pdf.worker.min.mjs';
+      return lib;
+    }
+
+    function resetPdf() {
+      PDF.doc?.destroy();
+      Object.assign(PDF, { doc: null, name: '', found: [], manual: {}, pages: {}, note: '' });
+    }
+
+    function pdfCanvas(n) {
+      PDF.pages[n] = PDF.pages[n] || (async () => {
+        const page = await PDF.doc.getPage(n);
+        const vp = page.getViewport({ scale: PDF_SCALE });
+        const c = document.createElement('canvas');
+        c.width = Math.ceil(vp.width);
+        c.height = Math.ceil(vp.height);
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, c.width, c.height);
+        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+        return c;
+      })();
+      return PDF.pages[n];
+    }
+
+    function cropCanvas(src, [x1, y1, x2, y2]) {
+      x1 = Math.max(0, Math.floor(x1 - 4)); y1 = Math.max(0, Math.floor(y1 - 4));
+      x2 = Math.min(src.width, Math.ceil(x2 + 4)); y2 = Math.min(src.height, Math.ceil(y2 + 4));
+      const k = Math.min(1, 1100 / (x2 - x1));
+      const c = document.createElement('canvas');
+      c.width = Math.round((x2 - x1) * k);
+      c.height = Math.round((y2 - y1) * k);
+      c.getContext('2d').drawImage(src, x1, y1, x2 - x1, y2 - y1, 0, 0, c.width, c.height);
+      return c;
+    }
+
+    // Nhiều hình cùng một câu thì xếp chồng thành một ảnh
+    function stackCanvases(list) {
+      if (list.length === 1) return list[0];
+      const w = Math.max(...list.map(c => c.width));
+      const out = document.createElement('canvas');
+      out.width = w;
+      out.height = list.reduce((s, c) => s + c.height + 16, -16);
+      const ctx = out.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, out.width, out.height);
+      let y = 0;
+      list.forEach(c => { ctx.drawImage(c, 0, y); y += c.height + 16; });
+      return out;
+    }
+
+    // Hình nét vẽ để PNG cho sắc, ảnh chụp nặng thì đổi sang JPEG
+    function canvasData(c) {
+      const png = c.toDataURL('image/png');
+      return png.length < 300000 ? png : c.toDataURL('image/jpeg', 0.85);
+    }
+
+    async function scanPdf() {
+      const { OPS, Util } = PDF.lib;
+      const marks = [];
+      const pics = [];
+      let scanned = 0;
+      for (let n = 1; n <= PDF.doc.numPages; n++) {
+        const page = await PDF.doc.getPage(n);
+        const vp = page.getViewport({ scale: PDF_SCALE });
+
+        // Gom chữ thành từng dòng để tìm "PHẦN I..." và "Câu 1..."
+        const lines = [];
+        (await page.getTextContent()).items.forEach(it => {
+          if (!it.str) return;
+          const [x, y] = vp.convertToViewportPoint(it.transform[4], it.transform[5]);
+          let line = lines.find(l => Math.abs(l.y - y) < 4 * PDF_SCALE);
+          if (!line) lines.push(line = { y, parts: [] });
+          line.parts.push({ x, s: it.str });
+        });
+        lines.forEach(l => {
+          const m = headingMark(l.parts.sort((a, b) => a.x - b.x).map(p => p.s).join(''), n * 1e6 + l.y);
+          if (m) marks.push(m);
+        });
+
+        // Lần theo ma trận vẽ để biết mỗi ảnh nằm ở đâu trên trang
+        const ops = await page.getOperatorList();
+        const paint = [OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintImageXObjectRepeat, OPS.paintImageMaskXObject];
+        const boxes = [];
+        let ctm = [1, 0, 0, 1, 0, 0];
+        const stack = [];
+        ops.fnArray.forEach((fn, i) => {
+          const a = ops.argsArray[i];
+          if (fn === OPS.save) stack.push(ctm);
+          else if (fn === OPS.restore) ctm = stack.pop() || ctm;
+          else if (fn === OPS.transform) ctm = Util.transform(ctm, a);
+          else if (fn === OPS.paintFormXObjectBegin) { stack.push(ctm); if (a?.[0]) ctm = Util.transform(ctm, a[0]); }
+          else if (fn === OPS.paintFormXObjectEnd) ctm = stack.pop() || ctm;
+          else if (paint.includes(fn)) {
+            const pts = [[0, 0], [1, 0], [0, 1], [1, 1]].map(p => vp.convertToViewportPoint(...Util.applyTransform(p, ctm)));
+            const xs = pts.map(p => p[0]);
+            const ys = pts.map(p => p[1]);
+            boxes.push([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]);
+          }
+        });
+        const area = b => (b[2] - b[0]) * (b[3] - b[1]);
+        // Ảnh phủ gần kín trang là trang scan: không tự tách được
+        if (boxes.some(b => area(b) > 0.6 * vp.width * vp.height)) { scanned++; continue; }
+        // Bỏ chấm nhỏ, ký hiệu; ghép các mảnh ảnh chạm nhau thành một hình
+        let list = boxes.filter(b => Math.max(b[2] - b[0], b[3] - b[1]) >= 40 * PDF_SCALE && area(b) >= (30 * PDF_SCALE) ** 2);
+        for (let merged = true; merged;) {
+          merged = false;
+          const gap = 6 * PDF_SCALE;
+          outer: for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+            const [a, b] = [list[i], list[j]];
+            if (a[0] - gap < b[2] && b[0] - gap < a[2] && a[1] - gap < b[3] && b[1] - gap < a[3]) {
+              list[i] = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
+              list.splice(j, 1);
+              merged = true;
+              break outer;
+            }
+          }
+        }
+        // Vị trí so sánh được với dòng chữ: lấy tâm ảnh, nới lên một dòng
+        list.forEach(box => pics.push({ pos: n * 1e6 + (box[1] + box[3]) / 2 + 12 * PDF_SCALE, canvas: async () => cropCanvas(await pdfCanvas(n), box) }));
+      }
+      await assignImages(marks, pics);
+      return { scanned, total: pics.length };
+    }
+
+    // Dòng/đoạn bắt đầu bằng "PHẦN I..." hoặc "Câu 1..." thì đánh dấu vị trí
+    function headingMark(text, pos) {
+      const flat = foldText(String(text).normalize('NFC')).replace(/\s+/g, ' ').trim();
+      let m = /^phan\s*(iv|iii|ii|i|[1-4])\b/.exec(flat);
+      if (m) return { pos, part: { i: 1, ii: 2, iii: 3, iv: 4 }[m[1]] || Number(m[1]) };
+      m = /^cau\s*(\d{1,3})\b/.exec(flat);
+      return m ? { pos, no: Number(m[1]) } : null;
+    }
+
+    // marks: [{pos, part} | {pos, no}], pics: [{pos, canvas()}]. Mỗi hình thuộc câu gần nhất phía trước nó.
+    async function assignImages(marks, pics) {
+      // Đánh số phần: theo chữ "PHẦN", không có thì cứ số câu quay về nhỏ hơn là sang phần mới
+      marks.sort((a, b) => a.pos - b.pos);
+      const qmarks = [];
+      const first = {};
+      let part = 1, seenPart = false, prev = 0;
+      marks.forEach(m => {
+        if (m.part) { part = m.part; seenPart = true; prev = 0; return; }
+        if (!seenPart && prev && m.no <= prev) part++;
+        prev = m.no;
+        if (first[part] === undefined) first[part] = m.no;
+        qmarks.push({ ...m, part, idx: m.no - first[part] });
+      });
+
+      // shortcut: đề PDF chia 2 cột thì thứ tự trên-xuống-dưới có thể sai câu; giáo viên sửa bằng nút "Chọn hình khác"
+      const groups = new Map();
+      const loose = [];
+      for (const p of pics) {
+        const m = qmarks.filter(q => q.pos <= p.pos).pop();
+        const c = await p.canvas();
+        if (!c) continue;
+        if (!m) { loose.push(c); continue; }
+        const key = `${m.part}:${m.idx}`;
+        if (!groups.has(key)) groups.set(key, { part: m.part, idx: m.idx, no: m.no, list: [] });
+        groups.get(key).list.push(c);
+      }
+      PDF.found = [
+        ...[...groups.values()].map(g => ({ part: g.part, idx: g.idx, no: g.no, src: canvasData(stackCanvases(g.list)) })),
+        ...loose.map(c => ({ part: 0, src: canvasData(c) }))
+      ];
+    }
+
+    // ---------- File Word (.docx): ảnh và chữ nằm sẵn theo thứ tự trong word/document.xml ----------
+    async function blobCanvas(blob) {
+      const url = URL.createObjectURL(blob);
+      try {
+        const img = await new Promise((ok, fail) => {
+          const el = new Image();
+          el.onload = () => ok(el);
+          el.onerror = () => fail(new Error('NOT_IMAGE'));
+          el.src = url;
+        });
+        const k = Math.min(1, 1100 / img.naturalWidth);
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.naturalWidth * k));
+        c.height = Math.max(1, Math.round(img.naturalHeight * k));
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        return c;
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+
+    async function scanDocx(buf) {
+      const JSZip = (await import('https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm')).default;
+      const zip = await JSZip.loadAsync(buf);
+      const read = path => zip.file(path)?.async('string');
+      const xml = await read('word/document.xml');
+      if (!xml) throw new Error('NOT_DOCX');
+      const rels = {};
+      const relDoc = new DOMParser().parseFromString(await read('word/_rels/document.xml.rels') || '<r/>', 'application/xml');
+      [...relDoc.getElementsByTagName('Relationship')].forEach(r => {
+        const t = r.getAttribute('Target');
+        rels[r.getAttribute('Id')] = t.startsWith('/') ? t.slice(1) : 'word/' + t.replace(/^\.\//, '');
+      });
+      const doc = new DOMParser().parseFromString(xml, 'application/xml');
+      const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+      const marks = [];
+      const pics = [];
+      let skipped = 0;
+      [...doc.getElementsByTagNameNS('*', 'p')].filter(p => p.namespaceURI.includes('wordprocessingml')).forEach((p, i) => {
+        // Đoạn văn lồng trong khung chữ cũng được duyệt riêng, nên ở đây chỉ lấy chữ của chính đoạn này
+        const own = el => el.closest('p') === p;
+        const text = [...p.getElementsByTagNameNS('*', 't')].filter(own).map(t => t.textContent).join('');
+        const m = headingMark(text, i);
+        if (m) marks.push(m);
+        const ids = new Set();
+        [...p.querySelectorAll('*')].filter(own).forEach(el => {
+          if (el.localName === 'blip') ids.add(el.getAttributeNS(R, 'embed'));
+          // Công thức MathType là ảnh xem trước nằm trong w:object: không phải hình của đề
+          else if (el.localName === 'imagedata' && el.parentElement?.parentElement?.localName !== 'object') ids.add(el.getAttributeNS(R, 'id'));
+        });
+        ids.forEach(id => {
+          const path = rels[id];
+          const file = path && zip.file(path);
+          if (!file) return;
+          if (!/\.(png|jpe?g|gif|bmp|webp)$/i.test(path)) { skipped++; return; }
+          pics.push({ pos: i, canvas: async () => blobCanvas(await file.async('blob')).catch(() => { skipped++; return null; }) });
+        });
+      });
+      await assignImages(marks, pics);
+      return { total: PDF.found.length, skipped };
+    }
+
+    async function importPdf(input) {
+      const file = input.files[0];
+      input.value = '';
+      if (!file) return;
+      resetPdf();
+      const word = /\.docx$/i.test(file.name);
+      PDF.note = 'Đang đọc file, đề dài có thể mất vài giây...';
+      renderApp();
+      try {
+        if (/\.doc$/i.test(file.name)) throw new Error('OLD_DOC');
+        if (word) {
+          const { total, skipped } = await scanDocx(await file.arrayBuffer());
+          PDF.note = `Đã đọc ${escapeHtml(file.name)}: lấy được ${total} hình.`
+            + (skipped ? ` Có ${skipped} hình dạng đặc biệt (hình vẽ bằng Word, WMF/EMF) web không lấy được: bạn lưu file thành PDF rồi chọn lại để cắt tay.` : '');
+        } else {
+          PDF.lib = PDF.lib || await loadPdfJs();
+          PDF.doc = await PDF.lib.getDocument({ data: await file.arrayBuffer() }).promise;
+          const { scanned, total } = await scanPdf();
+          PDF.note = `Đã đọc ${escapeHtml(file.name)}: tìm thấy ${total} hình.`
+            + (scanned ? ` Có ${scanned} trang là ảnh scan nên web không tự tách được, bạn bấm "Cắt hình từ PDF" ở câu cần hình.` : '')
+            + (!total && !scanned ? ' Hình vẽ bằng công cụ vẽ của Word thì web không tự nhận ra, bạn bấm "Cắt hình từ PDF" ở câu cần hình.' : '');
+        }
+        PDF.name = file.name;
+      } catch (err) {
+        console.warn('Đọc file đề lỗi:', err);
+        resetPdf();
+        const msg = String(err?.message);
+        PDF.note = msg.includes('OLD_DOC') ? 'File .doc đời cũ web không đọc được. Bạn mở bằng Word, chọn Lưu thành .docx hoặc PDF rồi chọn lại.'
+          : /fetch|import|network/i.test(msg) ? 'Không tải được bộ đọc file. Bạn kiểm tra mạng rồi chọn lại file.'
+          : 'Không đọc được file này. Bạn kiểm tra lại đó có phải file Word (.docx) hoặc PDF của đề không.';
+      }
+      if (UI.importText.trim()) UI.importResult = checkImport();
+      renderApp();
+    }
+
+    function openImagePicker(qId) {
+      openBox(`
+        <h3>Chọn hình cho câu này</h3>
+        <div class="l-imgs">${PDF.found.map((f, i) => `
+          <button type="button" class="l-pickimg" data-i="${i}" aria-label="Hình số ${i + 1}"><img src="${f.src}" alt="" /></button>`).join('')}</div>
+        <button class="l-btn ghost" onclick="closeModal()">Hủy</button>`);
+      const root = document.getElementById('modal-root');
+      root.querySelector('.l-box').style.maxWidth = '760px';
+      root.querySelectorAll('[data-i]').forEach(b => {
+        b.onclick = () => { closeModal(); setQuestionImage(qId, PDF.found[b.dataset.i].src); };
+      });
+    }
+
+    // Gắn hình vào đề vừa kiểm tra. Lựa chọn tay của giáo viên (PDF.manual) luôn được ưu tiên.
+    function applyPdfImages(exam) {
+      const real = u => /^(https:|data:image\/|lah-img:)/.test(u || '');
+      PDF.found.forEach(f => {
+        const q = f.part ? exam[PART_KEYS[f.part - 1]]?.[f.idx] : null;
+        f.matched = !!q;
+        if (q && !real(q.imageUrl)) q.imageUrl = f.src;
+      });
+      examQuestions(exam).forEach(({ q }) => { if (q.id in PDF.manual) q.imageUrl = PDF.manual[q.id]; });
+    }
+
+    function checkImport() {
+      const r = checkExam(UI.importText);
+      if (!r.exam || r.errors.length) return r;
+      applyPdfImages(r.exam);
+      const need = examQuestions(r.exam).filter(x => x.q.hasImage === true && !x.q.imageUrl && !x.q.chart).map(x => `${x.roman}.${x.no}`);
+      if (need.length) r.warnings.push(`${need.length} câu có hình trong đề gốc nhưng chưa gắn hình: ${need.join(', ')}. ${PDF.doc ? 'Bấm "Cắt hình từ PDF" ở các câu này.' : PDF.found.length ? 'Bấm "Chọn hình" ở các câu này.' : 'Bấm "Chọn file đề gốc để lấy hình" để web tự lấy hình.'}`);
+      return r;
+    }
+
+    function setQuestionImage(qId, src) {
+      PDF.manual[qId] = src;
+      UI.importResult = checkImport();
+      renderApp();
+    }
+
+    function useLooseImage(i, qId) {
+      if (qId) setQuestionImage(qId, PDF.found[i].src);
+    }
+
+    async function openPdfCrop(qId) {
+      openBox(`
+        <h3>Khoanh vùng hình</h3>
+        <p class="l-mut">Kéo chuột quanh hình trên trang PDF, rồi bấm "Dùng vùng này".</p>
+        <div id="crop-pages"><p class="l-mut">Đang hiện các trang PDF...</p></div>
+        <div class="l-row">
+          <button class="l-btn ghost" onclick="closeModal()">Hủy</button>
+          <button id="crop-ok" class="l-btn" disabled>Dùng vùng này</button>
+        </div>`);
+      document.querySelector('#modal-root .l-box').style.maxWidth = '960px';
+      const pick = { canvas: null, box: null };
+      document.getElementById('crop-ok').onclick = () => {
+        if (pick.box) setQuestionImage(qId, canvasData(cropCanvas(pick.canvas, pick.box)));
+        closeModal();
+      };
+      let first = true;
+      for (let n = 1; n <= PDF.doc.numPages; n++) {
+        const canvas = await pdfCanvas(n);
+        const wrap = document.getElementById('crop-pages');
+        if (!wrap) return; // đã đóng hộp thoại
+        if (first) { wrap.innerHTML = ''; first = false; }
+        const cell = document.createElement('div');
+        cell.className = 'l-crop-page';
+        cell.append(canvas);
+        wrap.append(cell);
+        let start = null;
+        const at = e => {
+          const r = cell.getBoundingClientRect();
+          return [Math.max(0, Math.min(r.width, e.clientX - r.left)), Math.max(0, Math.min(r.height, e.clientY - r.top))];
+        };
+        cell.onpointerdown = e => {
+          e.preventDefault();
+          cell.setPointerCapture(e.pointerId);
+          start = at(e);
+          document.querySelectorAll('.l-crop-sel').forEach(el => el.remove());
+          cell.insertAdjacentHTML('beforeend', '<div class="l-crop-sel"></div>');
+        };
+        cell.onpointermove = e => {
+          if (!start) return;
+          const [x, y] = at(e);
+          Object.assign(cell.querySelector('.l-crop-sel').style, {
+            left: Math.min(x, start[0]) + 'px', top: Math.min(y, start[1]) + 'px',
+            width: Math.abs(x - start[0]) + 'px', height: Math.abs(y - start[1]) + 'px'
+          });
+        };
+        cell.onpointerup = e => {
+          if (!start) return;
+          const [x, y] = at(e);
+          const k = canvas.width / cell.getBoundingClientRect().width;
+          const ok = Math.abs(x - start[0]) > 10 && Math.abs(y - start[1]) > 10;
+          pick.canvas = canvas;
+          pick.box = ok ? [Math.min(x, start[0]) * k, Math.min(y, start[1]) * k, Math.max(x, start[0]) * k, Math.max(y, start[1]) * k] : null;
+          document.getElementById('crop-ok').disabled = !ok;
+          start = null;
+        };
+      }
+    }
+
+    // Lưu đề: hình cắt từ PDF được tải lên Supabase, trong đề chỉ giữ mã hình cho nhẹ
+    async function uploadExamImages(exam) {
+      const list = examQuestions(exam).filter(x => /^data:image\/(png|jpeg);base64,/.test(x.q.imageUrl || ''));
+      for (const [i, x] of list.entries()) {
+        const el = document.getElementById('admin-progress');
+        if (el) el.textContent = `Đang tải hình ${i + 1} trên ${list.length}`;
+        const { id } = await callRpc('lah_essay_upload', { p_token: getSessionToken(), p_data: x.q.imageUrl });
+        ESSAY.cache[id] = x.q.imageUrl;
+        x.q.imageUrl = 'lah-img:' + id;
+      }
+    }
+
+    function renderImportPreview(ex) {
+      return examQuestions(ex).map((x, i, arr) => {
+        const id = escapeHtml(x.q.id);
+        return `
+          ${i === 0 || arr[i - 1].part !== x.part ? `<h2 class="l-part">Phần ${x.roman}</h2>` : ''}
+          ${renderQuestion(x, 'preview')}
+          ${PDF.doc || PDF.found.length || x.q.imageUrl ? `<div class="l-row l-imgctl">
+            ${PDF.found.length ? `<button class="l-btn ghost" data-id="${id}" onclick="openImagePicker(this.dataset.id)">${x.q.imageUrl ? 'Chọn hình khác' : 'Chọn hình'}</button>` : ''}
+            ${PDF.doc ? `<button class="l-btn ghost" data-id="${id}" onclick="openPdfCrop(this.dataset.id)">${x.q.imageUrl ? 'Cắt lại hình' : 'Cắt hình từ PDF'}</button>` : ''}
+            ${x.q.imageUrl ? `<button class="l-btn ghost" data-id="${id}" onclick="setQuestionImage(this.dataset.id, '')">Bỏ hình</button>` : ''}
+          </div>` : ''}`;
+      }).join('');
+    }
+
+    function renderLooseImages(ex) {
+      const loose = PDF.found.map((f, i) => ({ f, i })).filter(({ f }) => !f.matched);
+      if (!loose.length) return '';
+      return `
+        <div class="l-notice">
+          <strong>${loose.length} hình chưa biết thuộc câu nào</strong>
+          <div class="l-imgs" style="margin-top:10px">${loose.map(({ f, i }) => `
+            <figure>
+              <img src="${f.src}" alt="Hình chưa gắn số ${i + 1}" style="max-width:220px;max-height:200px;background:#fff;border-radius:10px" />
+              <select class="l-field" aria-label="Gắn hình này vào câu" onchange="useLooseImage(${i}, this.value)">
+                <option value="">Gắn vào câu...</option>
+                ${examQuestions(ex).map(x => `<option value="${escapeHtml(x.q.id)}">Phần ${x.roman} câu ${x.no}</option>`).join('')}
+              </select>
+            </figure>`).join('')}</div>
+        </div>`;
+    }
+
     // ---------- Thêm đề ----------
     function examPrompt() {
       const used = [...new Set(STATE.exams.flatMap(ex => examQuestions(ex).map(x => x.q.dang)).filter(Boolean))];
@@ -4865,7 +5295,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
           }
           seen.add(q.id);
           if (!filled(q.question)) errors.push(`${name}: thiếu nội dung câu hỏi.`);
-          if (filled(q.imageUrl) && !/^(https:\/\/[^<>\s]+|data:image\/.+)$/.test(q.imageUrl)) warnings.push(`${name}: chưa có đường dẫn hình thật.`);
+          if (filled(q.imageUrl) && !/^(https:\/\/[^<>\s]+|data:image\/.+|lah-img:[0-9a-f-]+)$/.test(q.imageUrl)) warnings.push(`${name}: chưa có đường dẫn hình thật.`);
           if (q.chart && typeof q.chart === 'object' && !chartReadable(q.chart)) errors.push(`${name}: phần đồ thị (chart) thiếu hoặc ghi sai đường vẽ trong series.`);
           if (filled(q.dang)) q.dang = String(q.dang).trim(); else noTag.push(`${roman}.${i + 1}`);
           if (!filled(q.explanation)) noSolution.push(`${roman}.${i + 1}`);
@@ -4924,7 +5354,9 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
           <div class="l-row">
             <button class="l-btn ${ex ? 'ghost' : ''}" onclick="runImportCheck()">Kiểm tra đề</button>
             <label class="l-btn ghost">Chọn file<input type="file" accept=".json,.txt,application/json" class="sr-only" onchange="importFromFile(this)" /></label>
+            <label class="l-btn ghost">Chọn file đề gốc để lấy hình<input type="file" accept=".docx,.doc,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="sr-only" onchange="importPdf(this)" /></label>
           </div>
+          <p class="l-mut" role="status" style="margin-top:8px">${PDF.note || 'Đề có hình thì chọn thêm file gốc của đề (Word .docx hoặc PDF), web tự lấy hình và gắn vào từng câu.'}</p>
           <details class="l-mut" style="margin-top:10px">
             <summary>Tải từ đường dẫn GitHub</summary>
             <form class="l-row" style="margin-top:8px" onsubmit="importFromUrl(event)">
@@ -4954,7 +5386,8 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
                 <button class="l-btn ${list.length ? 'ghost' : ''}" onclick="saveImport(false)">Chỉ lưu đề</button>
               </div>
               <h2 class="l-part">Xem trước đề</h2>
-              ${renderExamPreview(ex)}` : ''}
+              ${renderLooseImages(ex)}
+              ${renderImportPreview(ex)}` : ''}
           </div>` : ''}
         </main>`;
     }
@@ -4962,7 +5395,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
     function runImportCheck() {
       const el = document.getElementById('import-text');
       if (el) UI.importText = el.value;
-      UI.importResult = checkExam(UI.importText);
+      UI.importResult = checkImport();
       renderApp();
       document.getElementById('import-result')?.scrollIntoView({ block: 'start' });
     }
@@ -5016,6 +5449,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
           while (STATE.exams.some(e => e.id === `${exam.id}-${n}`)) n++;
           exam.id = `${exam.id}-${n}`;
         }
+        await uploadExamImages(exam);
         await callRpc('lah_admin_upsert_exam', { p_token: getSessionToken(), p_exam: exam });
         STATE.exams = [exam, ...STATE.exams.filter(e => e.id !== exam.id)];
         // Đề đã lưu. Từ đây, lỗi giao bài không được báo nhầm thành lỗi lưu đề.
@@ -5037,6 +5471,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
       const total = UI.importPick.length;
       UI.importText = '';
       UI.importResult = null;
+      resetPdf();
       goAdmin('de');
       if (total) setTimeout(() => reportAssign(total, failed, 'Đã lưu đề. '), 50);
       else showToast('Đã lưu đề, chưa giao cho ai.', 'success');
