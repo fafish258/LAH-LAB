@@ -416,12 +416,7 @@
       ]
     };
 
-    // Cách ghi đường vẽ, dùng chung cho lời nhắc AI và câu báo lỗi
-    const CHART_GUIDE = `"series" là một mảng, mỗi phần tử là một đường, ghi theo ĐÚNG một trong hai mẫu:
-   - Đường hình sin/cos: {"type": "cos", "A": 4, "T": 0.4, "phi": 0, "label": ""}, nghĩa là y = A.cos(2.pi.x/T + phi). "type" chỉ là "cos" hoặc "sin". "T" là chu kì theo trục hoành (nếu trục hoành là khoảng cách thì ghi bước sóng). "phi" tính bằng rad, ghi số thập phân.
-   - Đường gấp khúc hoặc đường thẳng: {"type": "line", "points": [[0, 0], [2, 4], [5, 4]], "label": ""}.
-   Mọi giá trị là số, không kèm đơn vị, không ghi công thức dạng chữ.`;
-
+    // Phần vẽ đồ thị bên dưới chỉ còn dùng cho các đề cũ đã lưu "chart"; đề mới lấy hình từ file gốc
     // Đọc biểu thức như "4cos(2πt/0,8 + π/2)" thành hàm số. Không hiểu thì trả về null.
     function mathFn(text) {
       const t = String(text).toLowerCase().replace(/^[^=]*=/, '').replace(/\((?:cm|mm|m|cm\/s|m\/s)\)\s*$/, '')
@@ -514,7 +509,7 @@
       }).join('');
     }
 
-    const AI_PDF_TO_JSON_PROMPT = `Bạn là chuyên gia Vật lí THPT và kỹ sư dữ liệu giáo dục. Hãy chuyển đổi toàn bộ đề thi trong tài liệu đính kèm sang ĐÚNG MỘT khối JSON hợp lệ (không thêm lời mở đầu hay giải thích ngoài JSON) theo cấu trúc sau để nhập vào hệ thống LAH Lab (hỗ trợ KaTeX và tự vẽ đồ thị):
+    const AI_PDF_TO_JSON_PROMPT = `Bạn là chuyên gia Vật lí THPT và kỹ sư dữ liệu giáo dục. Hãy chuyển đổi toàn bộ đề thi trong tài liệu đính kèm sang ĐÚNG MỘT khối JSON hợp lệ (không thêm lời mở đầu hay giải thích ngoài JSON) theo cấu trúc sau để nhập vào hệ thống LAH Lab (hỗ trợ KaTeX):
 
 {
   "id": "DE-VL11-MOI01",
@@ -528,7 +523,6 @@
       "question": "Nội dung câu hỏi (công thức bọc trong dấu $...$)",
       "hasImage": false,
       "imageUrl": "",
-      "chart": null,
       "options": ["Phương án A", "Phương án B", "Phương án C", "Phương án D"],
       "answer": 0,
       "explanation": "Lời giải chi tiết từng bước..."
@@ -539,8 +533,8 @@
       "id": "p2-1",
       "dang": "Dạng bài ngắn gọn",
       "question": "Nội dung dẫn câu hỏi Đúng/Sai",
+      "hasImage": false,
       "imageUrl": "",
-      "chart": null,
       "statements": [
         { "key": "a", "text": "Nhận định a...", "answer": true },
         { "key": "b", "text": "Nhận định b...", "answer": false },
@@ -555,8 +549,8 @@
       "id": "p3-1",
       "dang": "Dạng bài ngắn gọn",
       "question": "Nội dung câu hỏi trả lời ngắn",
+      "hasImage": false,
       "imageUrl": "",
-      "chart": null,
       "answer": "2.5",
       "unit": "m/s",
       "explanation": "Lời giải chi tiết từng bước..."
@@ -567,8 +561,8 @@
       "id": "p4-1",
       "dang": "Dạng bài ngắn gọn",
       "question": "Nội dung câu tự luận",
+      "hasImage": false,
       "imageUrl": "",
-      "chart": null,
       "points": 1,
       "explanation": "Lời giải chi tiết kèm thang điểm từng bước..."
     }
@@ -579,9 +573,8 @@ QUY TẮC BẮT BUỘC:
 1. Bọc mọi công thức Toán/Vật lí trong $...$. Trong chuỗi JSON, MỌI dấu gạch chéo ngược của LaTeX PHẢI viết thành \\\\ (ví dụ: "\\\\frac{v}{f}", "\\\\lambda", "\\\\Delta t", "\\\\text{m/s}").
 2. Không xuống dòng trần bên trong chuỗi văn bản của JSON; nếu cần xuống dòng trong lời giải thì dùng \\n.
 3. Với "part1", "answer" là số nguyên từ 0 đến 3 tương ứng A, B, C, D. Với "part3", "answer" là chuỗi số ngắn gọn dùng dấu chấm thập phân (ví dụ "0.8" hoặc "15").
-4. Nếu câu hỏi có đồ thị dao động hoặc sóng hình sin/cos, để "imageUrl": "" và điền cấu hình "chart" gồm xLabel, yLabel, xMin, xMax, yMin, yMax, xTicks, yTicks và series. Câu không có đồ thị thì để "chart": null. ${CHART_GUIDE}
-5. Câu tự luận (học sinh phải trình bày lời giải) đưa vào "part4", "points" là điểm tối đa của câu theo đề gốc (ví dụ 1 hoặc 0.5). Đề không có tự luận thì để "part4": [].
-6. Ở MỌI phần, câu nào trong đề gốc có hình vẽ, sơ đồ, ảnh minh hoạ (trừ đồ thị đã chuyển sang "chart") thì ghi "hasImage": true, còn lại ghi "hasImage": false. Luôn để "imageUrl": "", web sẽ tự cắt hình từ file PDF. Giữ đúng số thứ tự câu như đề gốc để hình được gắn đúng câu.`;
+4. Ở MỌI phần, câu nào trong đề gốc có hình (đồ thị, hình vẽ, sơ đồ, ảnh minh hoạ) thì ghi "hasImage": true, còn lại ghi "hasImage": false. KHÔNG tự vẽ lại hay mô tả hình bằng dữ liệu, luôn để "imageUrl": "": web sẽ tự lấy hình từ file đề gốc. Giữ đúng số thứ tự câu như đề gốc để hình được gắn đúng câu.
+5. Câu tự luận (học sinh phải trình bày lời giải) đưa vào "part4", "points" là điểm tối đa của câu theo đề gốc (ví dụ 1 hoặc 0.5). Đề không có tự luận thì để "part4": [].`;
 
 
      // =========================================================================
@@ -5296,7 +5289,6 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
           seen.add(q.id);
           if (!filled(q.question)) errors.push(`${name}: thiếu nội dung câu hỏi.`);
           if (filled(q.imageUrl) && !/^(https:\/\/[^<>\s]+|data:image\/.+|lah-img:[0-9a-f-]+)$/.test(q.imageUrl)) warnings.push(`${name}: chưa có đường dẫn hình thật.`);
-          if (q.chart && typeof q.chart === 'object' && !chartReadable(q.chart)) errors.push(`${name}: phần đồ thị (chart) thiếu hoặc ghi sai đường vẽ trong series.`);
           if (filled(q.dang)) q.dang = String(q.dang).trim(); else noTag.push(`${roman}.${i + 1}`);
           if (!filled(q.explanation)) noSolution.push(`${roman}.${i + 1}`);
 
@@ -5423,7 +5415,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
     }
 
     function copyImportErrors() {
-      copyTextToClipboard(`JSON bạn vừa tạo có lỗi:\n- ${UI.importResult.errors.join('\n- ')}\n${UI.importResult.errors.some(t => t.includes('(chart)')) ? `Cách ghi đồ thị: ${CHART_GUIDE}\n` : ''}Hãy sửa và gửi lại TOÀN BỘ JSON hoàn chỉnh, đúng cấu trúc ban đầu.`, 'Đã sao chép. Bạn dán vào khung chat với AI nhé.');
+      copyTextToClipboard(`JSON bạn vừa tạo có lỗi:\n- ${UI.importResult.errors.join('\n- ')}\nHãy sửa và gửi lại TOÀN BỘ JSON hoàn chỉnh, đúng cấu trúc ban đầu.`, 'Đã sao chép. Bạn dán vào khung chat với AI nhé.');
     }
 
     function countImportPick() {
