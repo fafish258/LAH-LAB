@@ -26,6 +26,13 @@
   button { min-height: 44px; padding: 6px 16px; border: 1.5px solid var(--line); border-radius: 14px; background: transparent; color: var(--ink); font: 500 15px Lexend, sans-serif; cursor: pointer; }
   button:hover { background: var(--soft); }
   .katex-display { overflow-x: auto; overflow-y: hidden; }
+  details { margin-top: 6px; }
+  summary { cursor: pointer; color: var(--teal); font-weight: 600; padding: 8px 0; }
+  .giai { margin-top: 6px; padding: 10px 14px; border-radius: 12px; background: var(--soft); }
+  .vd + .vd { margin-top: 16px; }
+  .loi { border-color: var(--red); } .loi h2 { color: var(--red); }
+  .don-vi { border-color: var(--blue); } .don-vi h2 { color: var(--blue); }
+  .hoi li + li { margin-top: 10px; }
 </style>
 <script>
   // Nhận nền sáng/tối từ web, báo lại chiều cao để web không hiện thanh cuộn thừa
@@ -101,6 +108,70 @@
   <h2>2. Định luật Coulomb</h2>
   <p>Lực tương tác giữa hai điện tích điểm đặt trong chân không có phương trùng với đường thẳng nối hai điện tích, có độ lớn tỉ lệ thuận với tích độ lớn hai điện tích và tỉ lệ nghịch với bình phương khoảng cách giữa chúng:</p>
   $$F = k\frac{|q_1 q_2|}{r^2} \qquad \text{với } k = \frac{1}{4\pi\varepsilon_0} \approx 9\cdot10^9\ \mathrm{N\,m^2/C^2}$$
+</section>
+
+<section class="card">
+  <h2>3. Lực Coulomb trong điện môi</h2>
+  <p>Đặt hai điện tích trong một chất cách điện (điện môi) có hằng số điện môi $\varepsilon$ thì lực giảm đi $\varepsilon$ lần:</p>
+  $$F = k\frac{|q_1 q_2|}{\varepsilon r^2}$$
+  <p>Chân không có $\varepsilon = 1$, không khí có $\varepsilon \approx 1$.</p>
+</section>
+
+<section class="card">
+  <h2>4. Tổng hợp lực điện</h2>
+  <p>Một điện tích chịu lực của nhiều điện tích khác thì lực tổng hợp là tổng các vectơ: $\vec F = \vec F_1 + \vec F_2 + \dots$</p>
+  <ul><li>Hai lực cùng chiều: $F = F_1 + F_2$.</li><li>Hai lực ngược chiều: $F = |F_1 - F_2|$.</li><li>Hai lực vuông góc: $F = \sqrt{F_1^2 + F_2^2}$.</li></ul>
+</section>
+
+<section class="card">
+  <h2>5. Điện tích nguyên tố. Hai quả cầu tiếp xúc</h2>
+  <p>Điện tích nhỏ nhất là $e = 1{,}6\cdot10^{-19}$ C: electron mang $-e$, proton mang $+e$. Mọi điện tích đều bằng $q = n\,e$.</p>
+  <p>Hai quả cầu nhỏ giống hệt nhau cho chạm nhau rồi tách ra thì điện tích chia đều: mỗi quả mang $\dfrac{q_1 + q_2}{2}$.</p>
+</section>
+
+<section class="card">
+  <h2>Ví dụ giải mẫu</h2>
+  <div class="vd">
+    <p><strong>Ví dụ 1.</strong> Hai điện tích $q_1 = 2\cdot10^{-6}$ C và $q_2 = -3\cdot10^{-6}$ C đặt cách nhau $30$ cm trong chân không. Tính lực tương tác.</p>
+    <details><summary>Xem lời giải</summary><div class="giai">Đổi $r = 0{,}3$ m. $F = 9\cdot10^9\cdot\dfrac{2\cdot10^{-6}\cdot 3\cdot10^{-6}}{0{,}3^2} = 0{,}6$ N. Hai điện tích trái dấu nên <strong>hút nhau</strong>.</div></details>
+  </div>
+  <div class="vd">
+    <p><strong>Ví dụ 2.</strong> Hai điện tích đặt cách nhau $r$ thì hút nhau bằng lực $F$. Tăng khoảng cách lên $3$ lần thì lực bằng bao nhiêu?</p>
+    <details><summary>Xem lời giải</summary><div class="giai">$F \sim \dfrac{1}{r^2}$: $r$ tăng $3$ lần thì lực giảm $9$ lần, còn $\dfrac{F}{9}$.</div></details>
+  </div>
+  <div class="vd">
+    <p><strong>Ví dụ 3.</strong> Hai quả cầu nhỏ giống nhau mang điện tích $6\ \mu$C và $-2\ \mu$C. Cho chúng chạm nhau rồi đặt cách nhau $10$ cm trong không khí. Tính lực tương tác.</p>
+    <details><summary>Xem lời giải</summary><div class="giai">Sau khi chạm, mỗi quả mang $\dfrac{6 + (-2)}{2} = 2\ \mu\text{C} = 2\cdot10^{-6}$ C.<br>$F = 9\cdot10^9\cdot\dfrac{(2\cdot10^{-6})^2}{0{,}1^2} = 3{,}6$ N. Hai quả cùng dấu nên <strong>đẩy nhau</strong>.</div></details>
+  </div>
+</section>
+
+<section class="card loi">
+  <h2>Lỗi hay gặp</h2>
+  <ul>
+    <li>Quên đổi đơn vị: $1\ \mu$C $= 10^{-6}$ C, $1$ nC $= 10^{-9}$ C, cm phải đổi ra m.</li>
+    <li>Quên bình phương khoảng cách $r$.</li>
+    <li>Thay cả dấu âm của điện tích vào công thức. Công thức dùng <strong>độ lớn</strong> $|q_1 q_2|$; dấu chỉ để biết hai điện tích hút hay đẩy.</li>
+  </ul>
+</section>
+
+<section class="card don-vi">
+  <h2>Đơn vị</h2>
+  <p>$F$: N • $q$: C ($1\ \mu$C $= 10^{-6}$ C) • $r$: m • $k = 9\cdot10^9\ \mathrm{N\,m^2/C^2}$ • $\varepsilon$: không có đơn vị</p>
+</section>
+
+<section class="card">
+  <h2>Tự kiểm tra</h2>
+  <ol class="hoi">
+    <li>Hai điện tích cùng dấu thì hút hay đẩy nhau?
+      <details><summary>Xem đáp án</summary><div class="giai">Đẩy nhau.</div></details>
+    </li>
+    <li>Giảm khoảng cách còn một nửa thì lực thay đổi thế nào?
+      <details><summary>Xem đáp án</summary><div class="giai">Lực tăng $4$ lần.</div></details>
+    </li>
+    <li>Đưa hai điện tích từ không khí vào dầu có $\varepsilon = 2$, giữ nguyên khoảng cách. Lực thay đổi thế nào?
+      <details><summary>Xem đáp án</summary><div class="giai">Lực giảm $2$ lần.</div></details>
+    </li>
+  </ol>
 </section>
 
 <script>

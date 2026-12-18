@@ -26,6 +26,13 @@
   button { min-height: 44px; padding: 6px 16px; border: 1.5px solid var(--line); border-radius: 14px; background: transparent; color: var(--ink); font: 500 15px Lexend, sans-serif; cursor: pointer; }
   button:hover { background: var(--soft); }
   .katex-display { overflow-x: auto; overflow-y: hidden; }
+  details { margin-top: 6px; }
+  summary { cursor: pointer; color: var(--teal); font-weight: 600; padding: 8px 0; }
+  .giai { margin-top: 6px; padding: 10px 14px; border-radius: 12px; background: var(--soft); }
+  .vd + .vd { margin-top: 16px; }
+  .loi { border-color: var(--red); } .loi h2 { color: var(--red); }
+  .don-vi { border-color: var(--blue); } .don-vi h2 { color: var(--blue); }
+  .hoi li + li { margin-top: 10px; }
 </style>
 <script>
   // Nhận nền sáng/tối từ web, báo lại chiều cao để web không hiện thanh cuộn thừa
@@ -121,6 +128,71 @@
   <p>Thả từ độ cao $h$ thì thời gian rơi và vận tốc lúc chạm đất là:</p>
   $$t = \sqrt{\frac{2h}{g}} \qquad v = \sqrt{2gh}$$
   <p>Các công thức này không chứa khối lượng $m$.</p>
+</section>
+
+<section class="card">
+  <h2>4. Ném thẳng đứng xuống dưới</h2>
+  <p>Vật được ném xuống với vận tốc đầu $v_0$, chọn chiều dương hướng xuống:</p>
+  $$v = v_0 + g\,t \qquad s = v_0 t + \frac{1}{2}g\,t^2$$
+</section>
+
+<section class="card">
+  <h2>5. Quãng đường trong giây thứ n</h2>
+  <p>Quãng đường đi được trong <strong>giây thứ $n$</strong> (khác với trong $n$ giây đầu):</p>
+  $$\Delta s_n = s_n - s_{n-1} = \frac{g}{2}(2n - 1)$$
+  <p>Quãng đường đi trong từng giây liên tiếp tỉ lệ $1 : 3 : 5 : 7 \dots$, còn quãng đường đi trong $1, 2, 3$ giây đầu tỉ lệ $1 : 4 : 9$.</p>
+</section>
+
+<section class="card">
+  <h2>6. Đo gia tốc rơi tự do</h2>
+  <p>Thả vật rơi qua quãng đường $h$, đo thời gian rơi $t$ bằng đồng hồ đo thời gian hiện số và cổng quang điện, rồi tính:</p>
+  $$g = \frac{2h}{t^2}$$
+  <p>Đo nhiều lần, lấy giá trị trung bình để giảm sai số.</p>
+</section>
+
+<section class="card">
+  <h2>Ví dụ giải mẫu</h2>
+  <div class="vd">
+    <p><strong>Ví dụ 1.</strong> Thả một vật rơi tự do từ độ cao $45$ m, lấy $g = 10\ \mathrm{m/s^2}$. Tính thời gian rơi và vận tốc lúc chạm đất.</p>
+    <details><summary>Xem lời giải</summary><div class="giai">$t = \sqrt{\dfrac{2h}{g}} = \sqrt{\dfrac{2\cdot 45}{10}} = 3$ s. $v = g\,t = 30$ m/s.</div></details>
+  </div>
+  <div class="vd">
+    <p><strong>Ví dụ 2.</strong> Vật rơi tự do, lấy $g = 10\ \mathrm{m/s^2}$. Tính quãng đường vật đi được trong giây thứ $3$.</p>
+    <details><summary>Xem lời giải</summary><div class="giai">$s_3 = \dfrac12\cdot10\cdot3^2 = 45$ m, $s_2 = \dfrac12\cdot10\cdot2^2 = 20$ m.<br>Trong giây thứ $3$: $45 - 20 = 25$ m. Kiểm tra bằng công thức: $\dfrac{10}{2}(2\cdot3 - 1) = 25$ m.</div></details>
+  </div>
+  <div class="vd">
+    <p><strong>Ví dụ 3.</strong> Một vật rơi tự do chạm đất với vận tốc $20$ m/s, lấy $g = 10\ \mathrm{m/s^2}$. Vật được thả từ độ cao nào?</p>
+    <details><summary>Xem lời giải</summary><div class="giai">$v^2 = 2gh \Rightarrow h = \dfrac{v^2}{2g} = \dfrac{400}{20} = 20$ m.</div></details>
+  </div>
+</section>
+
+<section class="card loi">
+  <h2>Lỗi hay gặp</h2>
+  <ul>
+    <li>Nhầm quãng đường <strong>trong giây thứ $n$</strong> với quãng đường <strong>trong $n$ giây đầu</strong>.</li>
+    <li>Cho rằng vật nặng rơi nhanh hơn vật nhẹ. Khi rơi tự do, mọi vật rơi như nhau.</li>
+    <li>Quên dấu căn: tăng $h$ gấp $4$ lần thì thời gian rơi chỉ tăng gấp $2$.</li>
+  </ul>
+</section>
+
+<section class="card don-vi">
+  <h2>Đơn vị</h2>
+  <p>$g$: m/s$^2$ • $h$, $s$: m • $t$: s • $v$: m/s (nhân $3{,}6$ để ra km/h)</p>
+</section>
+
+<section class="card">
+  <h2>Tự kiểm tra</h2>
+  <ol class="hoi">
+    <li>Vật rơi tự do trong $2$ s, lấy $g = 9{,}8\ \mathrm{m/s^2}$. Vận tốc lúc đó bằng bao nhiêu?
+      <details><summary>Xem đáp án</summary><div class="giai">$v = g\,t = 19{,}6$ m/s.</div></details>
+    </li>
+    <li>Tăng độ cao thả vật lên $9$ lần thì thời gian rơi thay đổi thế nào?
+      <details><summary>Xem đáp án</summary><div class="giai">Tăng $3$ lần, vì $t \sim \sqrt{h}$.</div></details>
+    </li>
+    <li>Thả một chiếc lông chim và một hòn bi trong ống đã hút hết không khí. Vật nào chạm đáy trước?
+      <details><summary>Xem đáp án</summary><div class="giai">Hai vật chạm đáy cùng lúc.</div></details>
+    </li>
+  </ol>
 </section>
 
 <script>
