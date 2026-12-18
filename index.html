@@ -243,7 +243,13 @@
       .l-teacher .l-tabs { order: 9; width: 100%; overflow-x: auto; scrollbar-width: none; }
       .l-teacher .l-tabs a { padding: 0 8px; }
       .l-table th, .l-table td { padding-right: 10px; font-size: 15px; }
+      .l-table td:first-child { min-width: 9em; }
+      /* Bài học: nút, thanh kéo và nút xem lời giải đủ lớn để chạm bằng ngón tay */
+      .l-lesson button { min-height: 40px; }
+      .l-lesson input[type=range] { height: 30px; }
+      .l-lesson summary { padding: 8px 0; }
     }
+    @media (max-width: 420px) { .l-teacher .l-tabs a { padding: 0 6px; font-size: 14.5px; } }
     @media (max-width: 370px) { .l-brand { display: none; } }
   </style>
 </head>
@@ -516,6 +522,7 @@
   "title": "Tên đề thi",
   "grade": 11,
   "durationMinutes": 45,
+  "partPoints": { "part1": 3, "part2": 2, "part3": 2 },
   "part1": [
     {
       "id": "p1-1",
@@ -573,6 +580,7 @@ QUY TẮC BẮT BUỘC:
 1. Bọc mọi công thức Toán/Vật lí trong $...$. Trong chuỗi JSON, MỌI dấu gạch chéo ngược của LaTeX PHẢI viết thành \\\\ (ví dụ: "\\\\frac{v}{f}", "\\\\lambda", "\\\\Delta t", "\\\\text{m/s}").
 2. Không xuống dòng trần bên trong chuỗi văn bản của JSON; nếu cần xuống dòng trong lời giải thì dùng \\n.
 3. Với "part1", "answer" là số nguyên từ 0 đến 3 tương ứng A, B, C, D. Với "part3", "answer" là chuỗi số ngắn gọn dùng dấu chấm thập phân (ví dụ "0.8" hoặc "15").
+3b. "partPoints" là TỔNG điểm của từng Phần I, II, III, lấy đúng như tiêu đề mỗi PHẦN trong đề gốc ghi, ví dụ "PHẦN III ... (2,0 điểm)" thì "part3": 2. Đề gốc không ghi điểm phần nào thì bỏ phần đó ra khỏi "partPoints".
 4. Ở MỌI phần, câu nào trong đề gốc có hình (đồ thị, hình vẽ, sơ đồ, ảnh minh hoạ) thì ghi "hasImage": true, còn lại ghi "hasImage": false. KHÔNG tự vẽ lại hay mô tả hình bằng dữ liệu, luôn để "imageUrl": "": web sẽ tự lấy hình từ file đề gốc. Giữ đúng số thứ tự câu như đề gốc để hình được gắn đúng câu.
 5. Câu tự luận (học sinh phải trình bày lời giải) đưa vào "part4", "points" là điểm tối đa của câu theo đề gốc (ví dụ 1 hoặc 0.5). Đề không có tự luận thì để "part4": [].`;
 
@@ -940,34 +948,53 @@ QUY TẮC BẮT BUỘC:
       return String(val).trim().replace(/,/g, '.').replace(/\s+/g, '');
     }
 
+    // Điểm một câu của Phần I–III. Đề có "partPoints" (tổng điểm mỗi phần) thì chia đều cho số câu,
+    // không có thì theo thang thi tốt nghiệp. Giống hàm lah_part_weight trên Supabase.
+    const PART_DEFAULT = { part1: 0.25, part2: 1, part3: 0.25 };
+    function partWeight(exam, part) {
+      if (exam.weights?.[part]) return exam.weights[part]; // lượt luyện lại câu sai giữ điểm câu của đề gốc
+      const total = Number(exam.partPoints?.[part]);
+      const n = (exam[part] || []).length;
+      return total > 0 && n ? total / n : PART_DEFAULT[part];
+    }
+
+    // Tổng điểm từng phần và cả đề, để hiện cho giáo viên kiểm tra
+    function examScale(exam) {
+      const parts = ['part1', 'part2', 'part3'].map(p => ({ p, n: (exam[p] || []).length, w: partWeight(exam, p) }))
+        .map(x => ({ ...x, total: x.n * x.w }));
+      const essay = (exam.part4 || []).reduce((s, q) => s + essayPoints(q), 0);
+      return { parts, essay, total: parts.reduce((s, x) => s + x.total, 0) + essay };
+    }
+
     function calculateExamScore(exam, answers) {
       let score = 0;
       let maxScore = 0;
       const details = { part1: {}, part2: {}, part3: {} };
 
+      const w1 = partWeight(exam, 'part1'), w2 = partWeight(exam, 'part2'), w3 = partWeight(exam, 'part3');
       (exam.part1 || []).forEach(q => {
-        maxScore += 0.25;
+        maxScore += w1;
         const chosen = answers.part1?.[q.id];
         const isCorrect = chosen !== undefined && Number(chosen) === Number(q.answer);
-        if (isCorrect) score += 0.25;
+        if (isCorrect) score += w1;
         details.part1[q.id] = { isCorrect, chosen };
       });
 
       const p2Scale = [0, 0.1, 0.25, 0.5, 1.0];
       (exam.part2 || []).forEach(q => {
-        maxScore += 1.0;
+        maxScore += w2;
         const userMap = answers.part2?.[q.id] || {};
         let correctCount = 0;
         q.statements.forEach(st => {
           if (userMap[st.key] === st.answer) correctCount++;
         });
-        const earned = p2Scale[correctCount] || 0;
+        const earned = (p2Scale[correctCount] || 0) * w2;
         score += earned;
         details.part2[q.id] = { correctCount, earned, userMap };
       });
 
       (exam.part3 || []).forEach(q => {
-        maxScore += 0.25;
+        maxScore += w3;
         const rawUser = answers.part3?.[q.id] || '';
         const normUser = normalizeShortAnswer(rawUser);
         const normAns = normalizeShortAnswer(q.answer);
@@ -975,7 +1002,7 @@ QUY TẮC BẮT BUỘC:
           normUser === normAns ||
           (!isNaN(Number(normUser)) && !isNaN(Number(normAns)) && Math.abs(Number(normUser) - Number(normAns)) < 1e-6)
         );
-        if (isCorrect) score += 0.25;
+        if (isCorrect) score += w3;
         details.part3[q.id] = { isCorrect, rawUser };
       });
 
@@ -1635,7 +1662,8 @@ QUY TẮC BẮT BUỘC:
       const wrong = examQuestions(exam).filter(x => !questionRight(x, UI.lastSubmissionResult));
       const pick = part => wrong.filter(x => x.part === part).map(x => ({ ...x.q, originalNo: x.no }));
       // Tự luận cần thầy cô chấm nên không đưa vào lượt luyện lại
-      UI.practiceExam = { ...exam, part1: pick('part1'), part2: pick('part2'), part3: pick('part3'), part4: [] };
+      const weights = { part1: partWeight(exam, 'part1'), part2: partWeight(exam, 'part2'), part3: partWeight(exam, 'part3') };
+      UI.practiceExam = { ...exam, weights, part1: pick('part1'), part2: pick('part2'), part3: pick('part3'), part4: [] };
       UI.examMode = 'practice';
       UI.examAnswers = { part1: {}, part2: {}, part3: {}, part4: {} };
       UI.examFlags = {};
@@ -1916,10 +1944,16 @@ QUY TẮC BẮT BUỘC:
 ${NEW_LESSON.idea.trim() ? `\nMô phỏng tôi muốn: ${NEW_LESSON.idea.trim()}\n` : ''}
 Yêu cầu:
 1. Trả về ĐÚNG MỘT file HTML hoàn chỉnh, từ <!DOCTYPE html> đến </html>, trong một khối mã. Không viết tắt, không để "..." thay cho mã.
-2. Làm theo đúng cấu trúc của file mẫu bên dưới. Chép NGUYÊN VĂN đoạn từ "PHẦN CHUNG" đến "HẾT PHẦN CHUNG". Chỉ thay tiêu đề, mô phỏng và lý thuyết.
+2. Làm theo đúng cấu trúc của file mẫu bên dưới. Chép NGUYÊN VĂN đoạn từ "PHẦN CHUNG" đến "HẾT PHẦN CHUNG". Chỉ thay tiêu đề, mô phỏng, lý thuyết và nội dung 4 mục ở yêu cầu 5b.
 3. Mô phỏng vẽ bằng canvas, đúng vật lí, đúng đơn vị. Có thanh kéo cho 2 đến 3 đại lượng và một câu mô tả điều đang xảy ra. Nếu có chuyển động thì thêm nút Tạm dừng.
 4. Dễ hiểu: mỗi mô phỏng chỉ nêu một ý chính, ghi tên đại lượng ngay cạnh hình, chữ từ 12px trở lên, không bị đè lên nhau, xem được trên điện thoại rộng 340px.
-5. Có mục "Quan sát gì?" gồm 3 câu ngắn, rồi đến lý thuyết trọng tâm theo SGK. Công thức viết trong $...$ hoặc $$...$$.
+5. Có mục "Quan sát gì?" gồm 3 câu ngắn, rồi đến lý thuyết trọng tâm theo SGK, đủ các công thức và dạng bài hay gặp trong đề kiểm tra. Công thức viết trong $...$ hoặc $$...$$; trong công thức dùng \\lt thay cho dấu <.
+5b. Sau lý thuyết, có đủ 4 mục theo đúng cách trình bày của file mẫu:
+   - "Ví dụ giải mẫu": 2 đến 3 ví dụ có số liệu cụ thể, từ dễ đến khó. Lời giải đặt trong <details><summary>Xem lời giải</summary>, giải từng bước, đổi đơn vị rõ ràng.
+   - "Lỗi hay gặp": 3 lỗi học sinh hay mắc ở bài này.
+   - "Đơn vị": đơn vị của từng đại lượng trong bài và cách đổi.
+   - "Tự kiểm tra": 3 câu ngắn, đáp án đặt trong <details><summary>Xem đáp án</summary>.
+   Mọi số liệu và đáp án phải tính lại cho đúng.
 6. Chỉ dùng màu qua hàm color(...) và biến CSS có sẵn để chạy được cả nền sáng và nền tối.
 7. Không dùng localStorage, cookie, alert, không tải thêm thư viện hay ảnh từ nơi khác.
 
@@ -2174,7 +2208,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
         <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
           <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 class="font-bold text-slate-900 dark:text-white text-sm sm:text-base flex items-center gap-2">
+              <h2 class="font-bold text-slate-900 dark:text-white text-sm sm:text-base">
                 Mô phỏng: Vòng tròn xoay & Đồ thị li độ – thời gian $x(t)$
               </h2>
             </div>
@@ -2415,7 +2449,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
         <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
           <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 class="font-bold text-slate-900 dark:text-white text-sm sm:text-base flex items-center gap-2">
+              <h2 class="font-bold text-slate-900 dark:text-white text-sm sm:text-base">
                 Mô phỏng: Vòng tròn pha & Độ lệch pha $\\Delta\\varphi$
               </h2>
             </div>
@@ -2650,7 +2684,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
         <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
           <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 class="font-bold text-slate-900 dark:text-white text-sm sm:text-base flex items-center gap-2">
+              <h2 class="font-bold text-slate-900 dark:text-white text-sm sm:text-base">
                 Mô phỏng: Vectơ vận tốc $\\vec{v}$ & gia tốc $\\vec{a}$
               </h2>
             </div>
@@ -2840,7 +2874,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
         <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
           <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 class="font-bold text-slate-900 dark:text-white text-sm sm:text-base flex items-center gap-2">
+              <h2 class="font-bold text-slate-900 dark:text-white text-sm sm:text-base">
                 Mô phỏng: Biểu đồ cột năng lượng & Đồ thị parabol $W(x)$
               </h2>
             </div>
@@ -3121,7 +3155,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
           <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm">
             <h3 class="font-bold text-blue-700 dark:text-sky-400 text-base mb-2">3. Hiện tượng cộng hưởng</h3>
             <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-              Xảy ra khi tần số ngoại lực bằng tần số riêng của hệ ($f = f_0$), biên độ đạt <strong>cực đại</strong>. Có lợi trong hộp cộng hưởng đàn ghi-ta, lò vi sóng; có hại khi làm gãy cầu, rung lắc khung máy.
+              Xảy ra khi tần số ngoại lực bằng tần số riêng của hệ ($f = f_0$), biên độ đạt <strong>cực đại</strong>. Có lợi: hộp cộng hưởng của đàn ghi-ta làm âm to hơn, đẩy xích đu đúng nhịp. Có hại: cầu có thể gãy khi đoàn người đi đều bước, khung máy rung mạnh khi động cơ quay đúng tần số riêng.
             </p>
           </div>
         </div>
@@ -3269,7 +3303,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
         <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
           <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 class="font-bold text-slate-900 dark:text-white text-sm sm:text-base flex items-center gap-2">
+              <h2 class="font-bold text-slate-900 dark:text-white text-sm sm:text-base">
                 Mô phỏng: Sự lan truyền sóng & Dao động miếng xốp C
               </h2>
             </div>
@@ -3492,7 +3526,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
         <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
           <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 class="font-bold text-slate-900 dark:text-white text-sm sm:text-base flex items-center gap-2">
+              <h2 class="font-bold text-slate-900 dark:text-white text-sm sm:text-base">
                 Mô phỏng: So sánh Sóng ngang ($\\perp \\vec{v}$) & Sóng dọc ($\\parallel \\vec{v}$)
               </h2>
             </div>
@@ -3661,7 +3695,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
         <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
           <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 class="font-bold text-slate-900 dark:text-white text-sm sm:text-base flex items-center gap-2">
+              <h2 class="font-bold text-slate-900 dark:text-white text-sm sm:text-base">
                 Mô phỏng 3D: Lan truyền điện trường $\\vec{E}$ & từ trường $\\vec{B}$
               </h2>
             </div>
@@ -3828,7 +3862,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
         <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
           <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 class="font-bold text-slate-900 dark:text-white text-sm sm:text-base flex items-center gap-2">
+              <h2 class="font-bold text-slate-900 dark:text-white text-sm sm:text-base">
                 Mô phỏng: Giao thoa hai nguồn $S_1, S_2$ & Dao động tại điểm $M$
               </h2>
             </div>
@@ -4511,9 +4545,9 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
       const right = review ? qs.filter(x => questionRight(x, res)).length : 0;
       const submitLabel = UI.examMode === 'practice' ? 'Xem kết quả' : 'Nộp bài';
       const heads = {
-        part1: ['Phần I. Chọn một đáp án', '0,25 điểm mỗi câu'],
-        part2: ['Phần II. Đúng hay Sai', 'Đúng 1 ý được 0,1 điểm, 2 ý 0,25, 3 ý 0,5, cả 4 ý 1 điểm'],
-        part3: ['Phần III. Trả lời ngắn', '0,25 điểm mỗi câu'],
+        part1: ['Phần I. Chọn một đáp án', `${fmtNum(partWeight(exam, 'part1'))} điểm mỗi câu`],
+        part2: ['Phần II. Đúng hay Sai', ((w) => `Mỗi câu ${fmtNum(w)} điểm. Đúng 1 ý được ${fmtNum(w * 0.1)} điểm, 2 ý ${fmtNum(w * 0.25)}, 3 ý ${fmtNum(w * 0.5)}, cả 4 ý ${fmtNum(w)} điểm`)(partWeight(exam, 'part2'))],
+        part3: ['Phần III. Trả lời ngắn', `${fmtNum(partWeight(exam, 'part3'))} điểm mỗi câu`],
         part4: ['Phần IV. Tự luận', 'Em trình bày lời giải ra giấy, chụp ảnh rồi tải lên. Thầy cô chấm sau khi em nộp.']
       };
       const autoWrong = qs.some(x => x.part !== 'part4' && !questionRight(x, res));
@@ -4771,6 +4805,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
               <label><input type="checkbox" data-stu="${escapeHtml(s.id)}" data-ex="${escapeHtml(ex.id)}" ${hasExam(s, ex.id) ? 'checked' : ''} onchange="toggleOneAssign(this)" /> ${escapeHtml(s.name)}</label>`).join('')}</div>
             ${unassigned(ex).length ? `<button class="l-btn" data-id="${escapeHtml(ex.id)}" onclick="assignWholeGrade(this.dataset.id)">Giao cho tất cả</button>` : ''}`
           : `<p class="l-mut">Khối ${ex.grade} chưa có học sinh nào.</p>`}
+          ${renderScaleEditor(ex)}
           ${renderExamPreview(ex)}
           <button class="l-btn danger" style="margin-top:28px" data-id="${escapeHtml(ex.id)}" onclick="confirmDeleteExam(this.dataset.id)">Xóa đề này</button>
         </main>`;
@@ -5325,7 +5360,71 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
       if (!errors.length && !examQuestions(exam).length) errors.push('Đề chưa có câu hỏi nào.');
       if (noSolution.length) warnings.push(`${noSolution.length} câu chưa có lời giải: ${noSolution.join(', ')}.`);
       if (noTag.length) warnings.push(`${noTag.length} câu chưa ghi tên dạng. Đề vẫn dùng được.`);
+      cleanPartPoints(exam, warnings);
+      if (!errors.length) {
+        const total = examScale(exam).total;
+        if (Math.abs(total - 10) > 0.001) warnings.push(`Tổng điểm cả đề là ${fmtNum(total)}, không phải 10. Nếu đề gốc có ghi điểm từng phần, bạn sửa ở "Thang điểm" bên dưới sau khi lưu đề.`);
+      }
       return { exam, errors, warnings };
+    }
+
+    // "partPoints": {"part1": 3, ...} = tổng điểm mỗi phần. Giá trị lạ thì bỏ, dùng thang mặc định.
+    function cleanPartPoints(exam, warnings) {
+      if (exam.partPoints == null) return delete exam.partPoints;
+      const pp = typeof exam.partPoints === 'object' ? exam.partPoints : {};
+      const clean = {};
+      ['part1', 'part2', 'part3'].forEach((p, i) => {
+        if (pp[p] == null || pp[p] === '') return;
+        const n = Number(String(pp[p]).replace(',', '.'));
+        if (n > 0 && n <= 10) clean[p] = n;
+        else warnings?.push(`Điểm của Phần ${['I', 'II', 'III'][i]} ("partPoints") không hợp lệ, web dùng thang mặc định.`);
+      });
+      if (Object.keys(clean).length) exam.partPoints = clean;
+      else delete exam.partPoints;
+    }
+
+    function scaleText(exam) {
+      const { parts, essay, total } = examScale(exam);
+      return [...parts.filter(x => x.n).map(x => `Phần ${{ part1: 'I', part2: 'II', part3: 'III' }[x.p]} ${fmtNum(x.total)} điểm (${fmtNum(x.w)}/câu)`),
+        ...(essay ? [`Phần IV ${fmtNum(essay)} điểm`] : [])].join(', ') + `. Tổng ${fmtNum(total)} điểm.`;
+    }
+
+    // Trang đề: sửa thang điểm rồi chấm lại mọi bài đã nộp theo thang mới
+    function renderScaleEditor(ex) {
+      const id = escapeHtml(ex.id);
+      return `
+        <h2 class="l-part">Thang điểm</h2>
+        <p class="l-mut">${scaleText(ex)}</p>
+        <form class="l-row" style="align-items:end;margin-top:10px" onsubmit="saveExamScale(event, this.dataset.id)" data-id="${id}">
+          ${['part1', 'part2', 'part3'].filter(p => (ex[p] || []).length).map(p => `
+            <label class="l-fields" style="flex:0 1 150px">Phần ${{ part1: 'I', part2: 'II', part3: 'III' }[p]}, tổng điểm
+              <input class="l-field" name="${p}" inputmode="decimal" value="${fmtNum(partWeight(ex, p) * ex[p].length)}" /></label>`).join('')}
+          <button class="l-btn">Lưu thang điểm và chấm lại bài đã nộp</button>
+        </form>
+        <p class="l-mut" style="margin-top:6px">Điểm chia đều cho các câu trong phần. Phần IV lấy theo điểm ghi ở từng câu tự luận. Điểm tự luận đã chấm được giữ nguyên.</p>`;
+    }
+
+    async function saveExamScale(e, examId) {
+      e.preventDefault();
+      const ex = STATE.exams.find(x => x.id === examId);
+      const partPoints = Object.fromEntries([...new FormData(e.target)].map(([k, v]) => [k, v.trim()]));
+      const exam = { ...ex, partPoints };
+      const warnings = [];
+      cleanPartPoints(exam, warnings);
+      if (warnings.length || Object.keys(exam.partPoints || {}).length !== Object.keys(partPoints).length) {
+        return openBox('<h3>Chưa lưu được</h3><p>Điểm mỗi phần phải là số lớn hơn 0 và không quá 10, ví dụ 3 hoặc 2,5.</p><button class="l-btn" onclick="closeModal()">Đóng</button>');
+      }
+      let count = 0;
+      const ok = await adminRun('Lưu thang điểm', async () => {
+        await callRpc('lah_admin_upsert_exam', { p_token: getSessionToken(), p_exam: exam });
+        const el = document.getElementById('admin-progress');
+        if (el) el.textContent = 'Đang chấm lại các bài đã nộp...';
+        count = (await callRpc('lah_admin_regrade_exam', { p_token: getSessionToken(), p_exam_id: examId })).count;
+        await refreshAdmin();
+      });
+      if (!ok) return;
+      renderApp();
+      showToast(count ? `Đã lưu thang điểm và chấm lại ${count} bài.` : 'Đã lưu thang điểm.', 'success');
     }
 
     function renderAdminImport() {
@@ -5368,6 +5467,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
               <h2 class="l-part">3. Giao bài</h2>
               <p><strong>${escapeHtml(ex.title)}</strong></p>
               <p class="l-mut">Khối ${ex.grade}, ${examQuestions(ex).length} câu, ${ex.durationMinutes} phút. Mã ${escapeHtml(ex.id)}</p>
+              <p class="l-mut">Thang điểm: ${scaleText(ex)}</p>
               ${list.length ? `
                 <details style="margin:10px 0">
                   <summary>Chọn từng em (đang chọn cả ${list.length} em)</summary>
@@ -5854,19 +5954,367 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
       }
     }
 
+    // =========================================================================
+    // PHẦN BỔ SUNG CHO BÀI HỌC: kiến thức thêm, ví dụ giải mẫu, lỗi hay gặp, đơn vị, tự kiểm tra
+    // Viết bằng String.raw nên công thức chỉ cần một dấu \ (không nhân đôi như trong các bài gốc)
+    // =========================================================================
+    const LX = String.raw;
+    const LESSON_EXTRA = {
+      '11-1': {
+        more: [
+          [LX`Tìm pha ban đầu $\varphi$ từ điều kiện ban đầu`, LX`Tại $t = 0$: $x_0 = A\cos\varphi$ và $v_0 = -\omega A\sin\varphi$. Tính $\cos\varphi = \dfrac{x_0}{A}$, rồi chọn dấu theo chiều chuyển động: đi theo <strong>chiều dương</strong> thì $\varphi \lt 0$, đi theo <strong>chiều âm</strong> thì $\varphi > 0$.
+            <ul class="mt-2 space-y-1">
+              <li>• Ở biên dương: $\varphi = 0$. Ở biên âm: $\varphi = \pi$.</li>
+              <li>• Qua VTCB theo chiều dương: $\varphi = -\dfrac{\pi}{2}$. Theo chiều âm: $\varphi = \dfrac{\pi}{2}$.</li>
+              <li>• Ở $x = \dfrac{A}{2}$ theo chiều dương: $\varphi = -\dfrac{\pi}{3}$. Theo chiều âm: $\varphi = \dfrac{\pi}{3}$.</li>
+            </ul>`],
+          ['Liên hệ với chuyển động tròn đều', LX`Một điểm $M$ chuyển động tròn đều trên đường tròn bán kính $A$ với tốc độ góc $\omega$. Hình chiếu của $M$ lên một đường kính là một dao động điều hòa. Góc $M$ quét được trong thời gian $\Delta t$ là $\Delta\alpha = \omega\,\Delta t$. Đây là cách nhanh nhất để tính thời gian vật đi giữa hai vị trí.`]
+        ],
+        examples: [
+          [LX`Một vật dao động điều hòa với $x = 5\cos\left(4\pi t + \dfrac{\pi}{3}\right)$ (cm). Tìm $A$, $\omega$, $T$, $f$, $\varphi$ và li độ lúc $t = 0$.`,
+           LX`$A = 5$ cm, $\omega = 4\pi$ rad/s, $T = \dfrac{2\pi}{\omega} = 0{,}5$ s, $f = \dfrac{1}{T} = 2$ Hz, $\varphi = \dfrac{\pi}{3}$ rad.<br>Lúc $t = 0$: $x_0 = 5\cos\dfrac{\pi}{3} = 2{,}5$ cm. Vì $\varphi > 0$ nên vật đang đi theo chiều âm.`],
+          [LX`Vật dao động điều hòa với biên độ $4$ cm, chu kì $2$ s. Lúc $t = 0$ vật qua VTCB theo chiều dương. Viết phương trình dao động.`,
+           LX`$\omega = \dfrac{2\pi}{T} = \pi$ rad/s. Lúc $t = 0$: $x_0 = 0 \Rightarrow \cos\varphi = 0 \Rightarrow \varphi = \pm\dfrac{\pi}{2}$. Vật đi theo chiều dương nên $\varphi = -\dfrac{\pi}{2}$.<br>Phương trình: $x = 4\cos\left(\pi t - \dfrac{\pi}{2}\right)$ (cm).`]
+        ],
+        mistakes: [
+          LX`Để máy tính ở chế độ độ (D) khi tính $\cos(\omega t + \varphi)$. Phải chuyển sang <strong>radian (R)</strong>.`,
+          LX`Nhầm chiều dài quỹ đạo $L = 2A$ với biên độ $A$.`,
+          LX`Nhầm dấu: $\varphi > 0$ là vật đi theo <strong>chiều âm</strong>, không phải chiều dương.`
+        ],
+        units: LX`$x$, $A$: cm hoặc m (giữ theo đề) • $\omega$: rad/s • $\varphi$: rad • $T$: s • $f$: Hz`,
+        quiz: [
+          [LX`Vật dao động với $x = 6\cos(\pi t)$ (cm). Chiều dài quỹ đạo bằng bao nhiêu?`, LX`$L = 2A = 12$ cm.`],
+          [LX`Vật dao động với $x = 3\cos\left(10t - \dfrac{\pi}{2}\right)$ (cm). Lúc $t = 0$ vật ở đâu, đi theo chiều nào?`, LX`$x_0 = 0$: vật qua VTCB. Vì $\varphi \lt 0$ nên vật đi theo chiều dương.`],
+          [LX`Vật thực hiện $20$ dao động trong $10$ s. Tính $T$, $f$, $\omega$.`, LX`$T = \dfrac{10}{20} = 0{,}5$ s, $f = 2$ Hz, $\omega = 2\pi f = 4\pi$ rad/s.`]
+        ]
+      },
+
+      '11-2': {
+        more: [
+          [LX`Đọc $A$, $T$, $\varphi$ từ đồ thị $x(t)$`, LX`<ul class="space-y-1">
+              <li>• $A$: giá trị lớn nhất của $x$ trên đồ thị.</li>
+              <li>• $T$: khoảng thời gian giữa <strong>hai đỉnh liên tiếp</strong>. Khoảng giữa một đỉnh và một đáy liền kề chỉ là $\dfrac{T}{2}$.</li>
+              <li>• $\varphi$: đọc $x_0$ tại $t = 0$. Ngay sau đó đồ thị đi lên (vật đi chiều dương) thì $\varphi \lt 0$, đi xuống (chiều âm) thì $\varphi > 0$.</li>
+            </ul>`],
+          ['Thời gian và quãng đường đặc biệt', LX`<ul class="space-y-1">
+              <li>• Từ VTCB ra biên: $\dfrac{T}{4}$.</li>
+              <li>• Từ VTCB đến $x = \dfrac{A}{2}$: $\dfrac{T}{12}$. Từ $\dfrac{A}{2}$ ra biên: $\dfrac{T}{6}$.</li>
+              <li>• Trong một chu kì vật đi được $4A$, trong nửa chu kì đi được $2A$ (bắt đầu từ bất kì vị trí nào).</li>
+            </ul>`]
+        ],
+        examples: [
+          [LX`Trên đồ thị li độ – thời gian, vật đạt biên dương lần đầu tại $t = 0{,}1$ s và lần tiếp theo tại $t = 0{,}5$ s. Tìm chu kì và tần số.`,
+           LX`Hai lần liên tiếp đạt biên dương cách nhau đúng một chu kì: $T = 0{,}5 - 0{,}1 = 0{,}4$ s. Tần số $f = \dfrac{1}{T} = 2{,}5$ Hz.`],
+          [LX`Hai dao động $x_1 = 4\cos(2\pi t)$ và $x_2 = 3\cos\left(2\pi t + \dfrac{\pi}{2}\right)$ (cm). Tìm độ lệch pha và cho biết quan hệ giữa hai dao động.`,
+           LX`$\Delta\varphi = \dfrac{\pi}{2} - 0 = \dfrac{\pi}{2}$: hai dao động <strong>vuông pha</strong>, dao động 2 sớm pha hơn. Khi vật 1 ở biên thì vật 2 qua VTCB.`],
+          [LX`Hai dao động cùng chu kì $T = 2$ s. Dao động 2 đạt biên dương muộn hơn dao động 1 là $0{,}5$ s. Tìm độ lệch pha.`,
+           LX`$|\Delta\varphi| = 2\pi\dfrac{\Delta t}{T} = 2\pi\cdot\dfrac{0{,}5}{2} = \dfrac{\pi}{2}$. Dao động 2 <strong>trễ pha</strong> $\dfrac{\pi}{2}$ so với dao động 1.`]
+        ],
+        mistakes: [
+          LX`Đọc chu kì bằng khoảng cách giữa một đỉnh và một đáy liền kề (đó chỉ là $\dfrac{T}{2}$).`,
+          LX`Viết $\omega = f$. Đúng là $\omega = 2\pi f$.`,
+          LX`Cho rằng trong $\dfrac{T}{4}$ vật luôn đi được $A$. Điều này chỉ đúng khi vật bắt đầu từ VTCB hoặc từ biên.`
+        ],
+        units: LX`$T$: s • $f$: Hz (số dao động trong 1 giây) • $\omega$: rad/s • $\Delta\varphi$: rad`,
+        quiz: [
+          [LX`Vật dao động với $f = 5$ Hz. Tính chu kì và tần số góc.`, LX`$T = 0{,}2$ s, $\omega = 10\pi$ rad/s.`],
+          [LX`Trong một chu kì vật đi được $16$ cm. Biên độ bằng bao nhiêu?`, LX`$4A = 16 \Rightarrow A = 4$ cm.`],
+          [LX`Hai dao động ngược pha. Vật 1 ở biên dương thì vật 2 ở đâu?`, LX`Ở biên âm.`]
+        ]
+      },
+
+      '11-3': {
+        more: [
+          ['Đồ thị $x$, $v$, $a$ trên cùng trục thời gian', LX`$v$ sớm pha $\dfrac{\pi}{2}$ so với $x$; $a$ sớm pha $\dfrac{\pi}{2}$ so với $v$, tức là <strong>ngược pha</strong> với $x$. Khi $x$ cực đại thì $v = 0$ và $a = -\omega^2 A$ (nhỏ nhất).`],
+          ['Tốc độ tại vị trí bất kì. Nhanh dần hay chậm dần', LX`$$|v| = \omega\sqrt{A^2 - x^2}$$ Vận tốc đổi chiều ở biên, gia tốc đổi chiều ở VTCB. Đi từ biên về VTCB: $\vec v$, $\vec a$ cùng chiều, vật <strong>nhanh dần</strong>. Đi từ VTCB ra biên: ngược chiều, vật <strong>chậm dần</strong>.`]
+        ],
+        examples: [
+          [LX`Vật dao động với $x = 6\cos\left(5\pi t + \dfrac{\pi}{3}\right)$ (cm), lấy $\pi^2 = 10$. a) Tính tốc độ cực đại. b) Tính gia tốc tại $t = 0{,}2$ s.`,
+           LX`a) $v_{\max} = \omega A = 5\pi\cdot 6 = 30\pi \approx 94{,}2$ cm/s.<br>b) Pha lúc $t = 0{,}2$ s: $5\pi\cdot 0{,}2 + \dfrac{\pi}{3} = \dfrac{4\pi}{3}$, nên $x = 6\cos\dfrac{4\pi}{3} = -3$ cm.<br>$a = -\omega^2 x = -25\pi^2\cdot(-3) = 750$ cm/s$^2 = 7{,}5$ m/s$^2$.`],
+          [LX`Vật dao động với $A = 10$ cm, $\omega = 4$ rad/s. Tính tốc độ khi vật ở li độ $x = 6$ cm.`,
+           LX`$|v| = \omega\sqrt{A^2 - x^2} = 4\sqrt{100 - 36} = 32$ cm/s.`]
+        ],
+        mistakes: [
+          LX`Bấm máy tính ở chế độ độ thay vì <strong>radian</strong>.`,
+          LX`Quên đổi cm/s$^2$ sang m/s$^2$ (chia cho $100$).`,
+          LX`Cho rằng gia tốc lớn nhất ở VTCB. Ở VTCB vận tốc lớn nhất, còn gia tốc bằng $0$; gia tốc lớn nhất ở biên.`
+        ],
+        units: LX`$v$: cm/s hoặc m/s • $a$: cm/s$^2$ hoặc m/s$^2$ • $\omega$: rad/s`,
+        quiz: [
+          [LX`$A = 5$ cm, $\omega = 10$ rad/s. Tính $v_{\max}$ và $a_{\max}$.`, LX`$v_{\max} = 50$ cm/s, $a_{\max} = \omega^2 A = 500$ cm/s$^2 = 5$ m/s$^2$.`],
+          [LX`Vật ở biên dương. Gia tốc hướng về đâu?`, LX`Hướng về VTCB (theo chiều âm), độ lớn cực đại.`],
+          [LX`Li độ $x = 2$ cm, $\omega = 5$ rad/s. Tính gia tốc.`, LX`$a = -\omega^2 x = -50$ cm/s$^2$.`]
+        ]
+      },
+
+      '11-5': {
+        more: [
+          ['Vị trí đặc biệt về năng lượng', LX`$W_đ = W_t$ khi $x = \pm\dfrac{A}{\sqrt2}$. Tổng quát, $W_đ = nW_t$ khi $x = \pm\dfrac{A}{\sqrt{n+1}}$. Hai lần liên tiếp $W_đ = W_t$ cách nhau $\dfrac{T}{4}$.`],
+          ['Đồ thị năng lượng', LX`Theo li độ: $W_t(x)$ là parabol, $W_đ(x)$ là parabol úp, $W$ là đường nằm ngang. Theo thời gian: $W_đ$ và $W_t$ dao động quanh giá trị $\dfrac{W}{2}$ với chu kì $\dfrac{T}{2}$, cái này tăng thì cái kia giảm.`],
+          ['Con lắc lò xo', LX`$$\omega = \sqrt{\dfrac{k}{m}}, \qquad T = 2\pi\sqrt{\dfrac{m}{k}}$$`]
+        ],
+        examples: [
+          [LX`Con lắc lò xo có $k = 100$ N/m, dao động với $A = 4$ cm. Tính cơ năng và động năng khi $x = 2$ cm.`,
+           LX`Đổi ra mét: $A = 0{,}04$ m, $x = 0{,}02$ m.<br>$W = \dfrac12 kA^2 = \dfrac12\cdot 100\cdot 0{,}04^2 = 0{,}08$ J.<br>$W_t = \dfrac12 kx^2 = 0{,}02$ J, nên $W_đ = W - W_t = 0{,}06$ J.`],
+          [LX`Con lắc dao động với chu kì $T = 1$ s. Động năng biến thiên với chu kì bao nhiêu?`,
+           LX`$T' = \dfrac{T}{2} = 0{,}5$ s.`]
+        ],
+        mistakes: [
+          LX`Thay $A$, $x$ theo cm vào công thức năng lượng. Phải đổi ra <strong>m</strong> để kết quả ra J.`,
+          LX`Nói động năng biến thiên với chu kì $T$. Đúng là $\dfrac{T}{2}$.`,
+          LX`Cho rằng $W_đ = W_t$ tại $x = \dfrac{A}{2}$. Đúng là tại $x = \dfrac{A}{\sqrt2}$.`
+        ],
+        units: LX`$W$, $W_đ$, $W_t$: J • $k$: N/m • $m$: kg • $x$, $A$: m`,
+        quiz: [
+          [LX`Biên độ tăng gấp đôi thì cơ năng thay đổi thế nào?`, LX`Tăng $4$ lần, vì $W \sim A^2$.`],
+          [LX`Dao động có $f = 3$ Hz. Thế năng biến thiên với tần số bao nhiêu?`, LX`$f' = 2f = 6$ Hz.`],
+          [LX`Tại vị trí nào thì $W_đ = 3W_t$?`, LX`$x = \pm\dfrac{A}{\sqrt{3+1}} = \pm\dfrac{A}{2}$.`]
+        ]
+      },
+
+      '11-6': {
+        more: [
+          ['Dao động duy trì', LX`Là dao động được cung cấp thêm năng lượng để bù đúng phần mất đi sau mỗi chu kì, nên <strong>biên độ không đổi</strong> và vật dao động với <strong>tần số riêng $f_0$</strong>. Ví dụ: quả lắc đồng hồ (dây cót hoặc pin bù năng lượng), xích đu được đẩy đúng nhịp.
+            <div class="mt-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/60">Phân biệt: dao động <strong>duy trì</strong> có tần số bằng tần số riêng $f_0$; dao động <strong>cưỡng bức</strong> có tần số bằng tần số ngoại lực $f$.</div>`],
+          ['Chu kì riêng của con lắc', LX`$$T_{\text{đơn}} = 2\pi\sqrt{\dfrac{\ell}{g}}, \qquad T_{\text{lò xo}} = 2\pi\sqrt{\dfrac{m}{k}}$$`],
+          ['Cộng hưởng do va chạm lặp lại', LX`Xe đi qua các gờ giảm tốc (hoặc ổ gà, mối nối ray) cách đều nhau một đoạn $L$. Mỗi lần xe va vào gờ là một lần ngoại lực tác dụng, cách nhau thời gian $\dfrac{L}{v}$. Vật treo trên xe dao động mạnh nhất (cộng hưởng) khi khoảng thời gian này bằng chu kì riêng:
+            $$\dfrac{L}{v} = T_0 \;\Rightarrow\; v = \dfrac{L}{T_0}$$`]
+        ],
+        examples: [
+          [LX`Một lọ tinh dầu treo trên xe như con lắc đơn dài $\ell = 25$ cm, lấy $g = \pi^2$ m/s$^2$. Các gờ giảm tốc cách nhau $6$ m. Xe chạy với tốc độ nào thì lọ dao động mạnh nhất?`,
+           LX`$T_0 = 2\pi\sqrt{\dfrac{0{,}25}{\pi^2}} = 2\pi\cdot\dfrac{0{,}5}{\pi} = 1$ s.<br>Cộng hưởng khi $v = \dfrac{L}{T_0} = \dfrac{6}{1} = 6$ m/s $= 21{,}6$ km/h.`],
+          [LX`Phân loại các dao động: (1) quả lắc đồng hồ, (2) giảm xóc xe máy sau khi qua ổ gà, (3) lọ tinh dầu trên xe khi xe qua gờ giảm tốc, (4) cây cầu rung mạnh khi đoàn người đi đều bước.`,
+           LX`(1) Duy trì. (2) Tắt dần. (3) Cưỡng bức. (4) Cưỡng bức có cộng hưởng.`]
+        ],
+        mistakes: [
+          LX`Nhầm dao động duy trì với dao động cưỡng bức. Hãy xem tần số dao động là tần số riêng hay tần số của ngoại lực.`,
+          LX`Quên đổi $\ell$ từ cm ra m, hoặc quên đổi m/s ra km/h (nhân $3{,}6$).`,
+          LX`Cho rằng biên độ dao động cưỡng bức chỉ phụ thuộc $F_0$. Nó còn phụ thuộc độ chênh $|f - f_0|$ và lực cản.`
+        ],
+        units: LX`$\ell$: m • $g$: m/s$^2$ • $T$: s • $L$: m • $v$: m/s ($\times 3{,}6$ ra km/h)`,
+        quiz: [
+          [LX`Dao động của quả lắc đồng hồ là dao động gì?`, LX`Dao động duy trì.`],
+          [LX`Khi xảy ra cộng hưởng, lực cản càng nhỏ thì biên độ cực đại thế nào?`, LX`Càng lớn (đỉnh cộng hưởng càng nhọn).`],
+          [LX`Con lắc đơn dài $1$ m, $g = \pi^2$ m/s$^2$. Tính chu kì.`, LX`$T = 2\pi\sqrt{\dfrac{1}{\pi^2}} = 2$ s.`]
+        ]
+      },
+
+      '11-8': {
+        more: [
+          ['Đọc đồ thị sóng $u$ – $x$', LX`Đồ thị $u$ – $x$ là "ảnh chụp" sợi dây tại một thời điểm: khoảng cách hai đỉnh liền kề là $\lambda$, độ cao đỉnh là $A$. Còn đồ thị $u$ – $t$ mô tả một điểm theo thời gian: khoảng cách hai đỉnh là $T$.<br>Chiều chuyển động của phần tử: sóng truyền tới đâu thì phần tử ở <strong>sườn phía trước đỉnh sóng đi lên</strong>, phần tử ở sườn phía sau đi xuống.`],
+          ['Độ lệch pha giữa hai điểm trên phương truyền sóng', LX`Hai điểm cách nhau $d$: $$\Delta\varphi = \dfrac{2\pi d}{\lambda}$$ Cùng pha: $d = k\lambda$. Ngược pha: $d = \left(k + \tfrac12\right)\lambda$. Vuông pha: $d = (2k+1)\dfrac{\lambda}{4}$.`],
+          ['Phương trình sóng', LX`Nguồn $O$ dao động $u_O = A\cos(\omega t)$ thì điểm $M$ cách $O$ một đoạn $d$ dao động: $$u_M = A\cos\left(\omega t - \dfrac{2\pi d}{\lambda}\right)$$`],
+          ['Đếm đỉnh sóng', LX`$n$ đỉnh sóng liên tiếp cách nhau $(n-1)\lambda$. Phao nhô lên $n$ lần trong thời gian $t$ thì $T = \dfrac{t}{n-1}$.`]
+        ],
+        examples: [
+          [LX`Một chiếc phao nhô lên cao $10$ lần trong $18$ s. Khoảng cách giữa hai ngọn sóng liên tiếp là $2$ m. Tính tốc độ truyền sóng.`,
+           LX`$10$ lần nhô lên ứng với $9$ chu kì: $T = \dfrac{18}{9} = 2$ s. $\lambda = 2$ m, nên $v = \dfrac{\lambda}{T} = 1$ m/s.`],
+          [LX`Sóng có $f = 20$ Hz, $v = 4$ m/s. Hai điểm trên phương truyền cách nhau $15$ cm lệch pha bao nhiêu?`,
+           LX`$\lambda = \dfrac{v}{f} = 0{,}2$ m $= 20$ cm. $\Delta\varphi = \dfrac{2\pi\cdot 15}{20} = \dfrac{3\pi}{2}$ rad.`],
+          [LX`Sóng ngang có $A = 2$ cm, $\lambda = 24$ cm. Hai phần tử trên phương truyền cách nhau $12$ cm (khi chưa có sóng). Tính khoảng cách lớn nhất giữa chúng khi có sóng.`,
+           LX`$d = \dfrac{\lambda}{2}$: hai phần tử ngược pha, độ chênh li độ lớn nhất là $2A = 4$ cm.<br>$\ell_{\max} = \sqrt{d^2 + (2A)^2} = \sqrt{12^2 + 4^2} = \sqrt{160} \approx 12{,}6$ cm.`]
+        ],
+        mistakes: [
+          LX`$n$ đỉnh (hoặc $n$ lần nhô lên) chỉ có $(n-1)$ khoảng.`,
+          LX`Nhầm đồ thị $u$ – $x$ (đọc $\lambda$) với đồ thị $u$ – $t$ (đọc $T$).`,
+          LX`Quên rằng khi sóng đổi môi trường thì <strong>$f$ không đổi</strong>, còn $v$ và $\lambda$ thay đổi.`
+        ],
+        units: LX`$\lambda$: m (hoặc cm) • $v$: m/s • $f$: Hz • $T$: s • $I$: W/m$^2$`,
+        quiz: [
+          [LX`$v = 340$ m/s, $f = 680$ Hz. Tính $\lambda$.`, LX`$\lambda = 0{,}5$ m.`],
+          [LX`Hai điểm gần nhau nhất dao động ngược pha cách nhau $10$ cm. Tính $\lambda$.`, LX`$\dfrac{\lambda}{2} = 10 \Rightarrow \lambda = 20$ cm.`],
+          [LX`Khoảng cách giữa $5$ đỉnh sóng liên tiếp là $2$ m. Tính $\lambda$.`, LX`$4\lambda = 2 \Rightarrow \lambda = 0{,}5$ m.`]
+        ]
+      },
+
+      '11-9': {
+        more: [
+          ['Sóng âm', LX`Trong không khí, sóng âm là sóng dọc. Âm truyền nhanh nhất trong chất rắn, rồi đến chất lỏng, chậm nhất trong chất khí, và <strong>không truyền được trong chân không</strong>. Tai người nghe được âm có tần số từ $16$ Hz đến $20\,000$ Hz; dưới $16$ Hz là hạ âm, trên $20\,000$ Hz là siêu âm.`],
+          ['Sóng động đất', LX`<ul class="space-y-1">
+              <li>• <strong>Sóng P</strong> (sóng sơ cấp): sóng <strong>dọc</strong>, nhanh nhất, đến trạm đo đầu tiên, truyền được qua rắn, lỏng, khí.</li>
+              <li>• <strong>Sóng S</strong> (sóng thứ cấp): sóng <strong>ngang</strong>, chậm hơn, chỉ truyền trong chất rắn.</li>
+              <li>• <strong>Sóng mặt</strong>: chậm nhất, biên độ lớn nhất, gây phá hủy nhiều nhất.</li>
+            </ul>
+            Khoảng cách từ trạm đo tới tâm chấn, khi sóng S đến muộn hơn sóng P một khoảng $\Delta t$: $$d = \dfrac{\Delta t}{\dfrac{1}{v_S} - \dfrac{1}{v_P}}$$`],
+          ['Thực hành: đo tần số sóng âm', LX`Dụng cụ: máy phát tần số (hoặc âm thoa), loa, micro và <strong>dao động kí điện tử</strong>. Micro đổi âm thành tín hiệu điện, dao động kí vẽ ra đồ thị của tín hiệu đó.<br>Cách đo: đếm số ô ngang ứng với một chu kì, nhân với giá trị mỗi ô (TIME/DIV) để được $T$, rồi tính $f = \dfrac{1}{T}$. Nếu biết tốc độ âm và bước sóng thì $f = \dfrac{v}{\lambda}$.`]
+        ],
+        examples: [
+          [LX`Tại một trạm đo, sóng S đến muộn hơn sóng P $35$ s. Biết $v_P = 8$ km/s, $v_S = 4{,}5$ km/s. Tính khoảng cách tới tâm chấn.`,
+           LX`$\dfrac{1}{v_S} - \dfrac{1}{v_P} = \dfrac{1}{4{,}5} - \dfrac{1}{8} \approx 0{,}0972$ s/km.<br>$d = \dfrac{35}{0{,}0972} \approx 360$ km.`],
+          [LX`Trên màn dao động kí, một chu kì chiếm $4$ ô, mỗi ô ứng với $0{,}5$ ms. Tính tần số âm.`,
+           LX`$T = 4\cdot 0{,}5 = 2$ ms $= 2\cdot 10^{-3}$ s, nên $f = \dfrac{1}{T} = 500$ Hz.`],
+          [LX`Âm truyền trong không khí với $v = 340$ m/s, bước sóng đo được $0{,}68$ m. Tính tần số.`,
+           LX`$f = \dfrac{v}{\lambda} = \dfrac{340}{0{,}68} = 500$ Hz.`]
+        ],
+        mistakes: [
+          LX`Cho rằng sóng ngang không truyền được trong chất lỏng. Sóng ngang truyền được <strong>trên mặt</strong> chất lỏng, nhưng không truyền trong lòng chất lỏng.`,
+          LX`Nhầm sóng P là sóng ngang. Sóng P là sóng dọc và đến trước.`,
+          LX`Quên đổi ms sang s khi đọc dao động kí.`
+        ],
+        units: LX`Động đất: $v$ theo km/s, $\Delta t$ theo s thì $d$ ra km • Dao động kí: TIME/DIV thường theo ms ($1$ ms $= 10^{-3}$ s)`,
+        quiz: [
+          [LX`Sóng nào đến trạm địa chấn đầu tiên?`, LX`Sóng P.`],
+          [LX`Sóng âm có truyền được trong chân không không?`, LX`Không.`],
+          [LX`Siêu âm có tần số thế nào?`, LX`Lớn hơn $20\,000$ Hz.`]
+        ]
+      },
+
+      '11-11': {
+        more: [
+          ['Thang sóng điện từ và nguồn phát', LX`<ul class="space-y-1">
+              <li>• <strong>Sóng vô tuyến</strong>: ăng-ten, mạch dao động.</li>
+              <li>• <strong>Tia hồng ngoại</strong>: mọi vật có nhiệt độ, kể cả cơ thể người, lò sưởi, bóng đèn sợi đốt.</li>
+              <li>• <strong>Ánh sáng nhìn thấy</strong>: Mặt Trời, đèn.</li>
+              <li>• <strong>Tia tử ngoại</strong>: vật rất nóng (trên khoảng $2000^\circ$C) như Mặt Trời, hồ quang điện, đèn hơi thủy ngân. Vật nhiệt độ thấp như cơ thể người, lò sưởi <strong>không</strong> phát ra tia tử ngoại.</li>
+              <li>• <strong>Tia X</strong>: ống tia X (ống Rơn-ghen).</li>
+              <li>• <strong>Tia gamma</strong>: hạt nhân phóng xạ.</li>
+            </ul>
+            Đi từ sóng vô tuyến đến tia gamma: $\lambda$ giảm, $f$ tăng, năng lượng tăng.`],
+          ['Đo khoảng cách bằng sóng phản xạ', LX`Radar, đo khoảng cách tới Mặt Trăng: tín hiệu đi tới vật rồi phản xạ quay về, nên quãng đường một chiều là $$s = \dfrac{c\,t}{2}$$`],
+          ['Bước sóng khi truyền trong môi trường', LX`Khi sóng điện từ đi từ chân không vào môi trường khác, $f$ không đổi, tốc độ giảm từ $c$ xuống $v$, nên bước sóng giảm: $\lambda = \dfrac{v}{f}$.`]
+        ],
+        examples: [
+          [LX`Phát xung sóng vô tuyến tới Mặt Trăng, sau $2{,}56$ s thu được tín hiệu phản xạ. Lấy $c = 3\cdot10^8$ m/s. Tính khoảng cách Trái Đất – Mặt Trăng.`,
+           LX`$s = \dfrac{c\,t}{2} = \dfrac{3\cdot10^8\cdot 2{,}56}{2} = 3{,}84\cdot10^8$ m.`],
+          [LX`Đài FM phát sóng tần số $100$ MHz. Tính bước sóng.`,
+           LX`$\lambda = \dfrac{c}{f} = \dfrac{3\cdot10^8}{10^8} = 3$ m.`]
+        ],
+        mistakes: [
+          LX`Quên chia $2$ khi tín hiệu đi rồi quay về.`,
+          LX`Đổi sai đơn vị: $1$ MHz $= 10^6$ Hz, $1$ GHz $= 10^9$ Hz, $1$ nm $= 10^{-9}$ m, $1$ μm $= 10^{-6}$ m.`,
+          LX`Cho rằng mọi vật nóng đều phát tia tử ngoại. Chỉ vật rất nóng mới phát tia tử ngoại.`
+        ],
+        units: LX`$c$: m/s • $f$: Hz • $\lambda$: m • $t$: s • $s$: m`,
+        quiz: [
+          [LX`Sóng điện từ có $f = 5\cdot10^{14}$ Hz thuộc vùng nào?`, LX`$\lambda = \dfrac{c}{f} = 0{,}6$ μm: ánh sáng nhìn thấy.`],
+          [LX`Điều khiển từ xa của tivi dùng loại tia nào?`, LX`Tia hồng ngoại.`],
+          [LX`Radar nhận tín hiệu phản xạ sau $0{,}2$ ms. Vật cách radar bao xa?`, LX`$s = \dfrac{3\cdot10^8\cdot 2\cdot10^{-4}}{2} = 3\cdot10^4$ m $= 30$ km.`]
+        ]
+      },
+
+      '11-12': {
+        more: [
+          ['Hai nguồn ngược pha', LX`Đổi chỗ điều kiện của hai nguồn cùng pha:<br>Cực đại: $d_2 - d_1 = \left(k + \tfrac12\right)\lambda$. Cực tiểu: $d_2 - d_1 = k\lambda$. Đường trung trực của $S_1S_2$ là một <strong>cực tiểu</strong>.`],
+          ['Khoảng cách và đếm số cực đại trên $S_1S_2$', LX`Trên $S_1S_2$: hai cực đại (hoặc hai cực tiểu) liền kề cách nhau $\dfrac{\lambda}{2}$; một cực đại và một cực tiểu liền kề cách nhau $\dfrac{\lambda}{4}$.<br>Hai nguồn cùng pha, số cực đại là số giá trị nguyên $k$ thỏa mãn: $$-\dfrac{S_1S_2}{\lambda} \lt k \lt \dfrac{S_1S_2}{\lambda}$$ Số cực tiểu: $-\dfrac{S_1S_2}{\lambda} - \dfrac12 \lt k \lt \dfrac{S_1S_2}{\lambda} - \dfrac12$.`],
+          ['Young: vị trí vân sáng, vân tối', LX`<ul class="space-y-1">
+              <li>• Vân sáng bậc $k$: $x_s = k\,i$ ($k = 0$ là vân sáng trung tâm).</li>
+              <li>• Vân tối thứ $k$ ($k = 1, 2, \dots$): $x_t = \left(k - \tfrac12\right) i$.</li>
+              <li>• $n$ vân sáng (hoặc $n$ vân tối) liên tiếp cách nhau $(n-1)\,i$.</li>
+              <li>• Khoảng cách giữa một vân sáng và một vân tối: <strong>cùng một bên</strong> vân trung tâm thì $|x_s - x_t|$, <strong>hai bên</strong> thì $x_s + x_t$.</li>
+              <li>• Kí hiệu: $a$ là khoảng cách hai khe, $D$ là khoảng cách từ hai khe đến màn.</li>
+            </ul>`],
+          ['Sai số khi đo bước sóng', LX`$$\overline{\lambda} = \dfrac{\overline{a}\,\overline{i}}{\overline{D}}, \qquad \dfrac{\Delta\lambda}{\overline{\lambda}} = \dfrac{\Delta a}{\overline{a}} + \dfrac{\Delta D}{\overline{D}} + \dfrac{\Delta i}{\overline{i}}$$ Kết quả viết dạng $\lambda = \overline{\lambda} \pm \Delta\lambda$. Nếu đo $L$ là khoảng cách $n$ vân liên tiếp thì $\overline{i} = \dfrac{\overline{L}}{n-1}$ và $\Delta i = \dfrac{\Delta L}{n-1}$.`]
+        ],
+        examples: [
+          [LX`Hai nguồn cùng pha cách nhau $10$ cm, $\lambda = 3$ cm. Có bao nhiêu cực đại trên đoạn $S_1S_2$?`,
+           LX`$-\dfrac{10}{3} \lt k \lt \dfrac{10}{3} \Rightarrow -3{,}33 \lt k \lt 3{,}33$, nên $k = -3, \dots, 3$: có <strong>7 cực đại</strong>.`],
+          [LX`Thí nghiệm Young: $a = 0{,}50 \pm 0{,}01$ mm, $D = 1{,}60 \pm 0{,}05$ m, khoảng cách $6$ vân tối liên tiếp $L = 9{,}60 \pm 0{,}10$ mm. a) Tính khoảng vân. b) Tính bước sóng và sai số.`,
+           LX`a) $6$ vân tối có $5$ khoảng vân: $\overline{i} = \dfrac{9{,}60}{5} = 1{,}92$ mm, $\Delta i = \dfrac{0{,}10}{5} = 0{,}02$ mm.<br>b) $\overline{\lambda} = \dfrac{0{,}50\cdot 1{,}92}{1{,}60} = 0{,}60$ μm.<br>$\dfrac{\Delta\lambda}{\overline{\lambda}} = \dfrac{0{,}01}{0{,}50} + \dfrac{0{,}05}{1{,}60} + \dfrac{0{,}02}{1{,}92} \approx 0{,}020 + 0{,}031 + 0{,}010 = 0{,}061$.<br>$\Delta\lambda \approx 0{,}60\cdot 0{,}061 \approx 0{,}04$ μm, vậy $\lambda = 0{,}60 \pm 0{,}04$ μm.`],
+          [LX`Khoảng vân $i = 2$ mm. Tính khoảng cách giữa vân sáng bậc 2 và vân tối thứ 3 khi chúng ở hai bên vân trung tâm, và khi ở cùng một bên.`,
+           LX`$x_s = 2i = 4$ mm, $x_t = 2{,}5\,i = 5$ mm.<br>Hai bên: $4 + 5 = 9$ mm. Cùng một bên: $5 - 4 = 1$ mm.`]
+        ],
+        mistakes: [
+          LX`$n$ vân liên tiếp chỉ có $(n-1)$ khoảng vân.`,
+          LX`Vân tối thứ $k$ (đếm từ $1$) là $\left(k - \tfrac12\right)i$, không phải $\left(k + \tfrac12\right)i$.`,
+          LX`Dùng khoảng cách giữa hai điểm thay cho <strong>hiệu đường đi</strong> $d_2 - d_1$.`,
+          LX`Đổi sai đơn vị: $a$ theo mm, $D$ theo m, $\lambda$ theo μm.`
+        ],
+        units: LX`$a$: mm • $D$: m • $i$: mm • $\lambda$: μm (để $a$, $i$ theo mm và $D$ theo m thì $\lambda$ ra luôn μm) • $d_1$, $d_2$, $\lambda$ (sóng nước): cm`,
+        quiz: [
+          [LX`Với hai nguồn cùng pha, đường trung trực của $S_1S_2$ là cực đại hay cực tiểu?`, LX`Cực đại ($k = 0$).`],
+          [LX`$i = 1{,}5$ mm. Tính khoảng cách giữa $5$ vân sáng liên tiếp.`, LX`$4i = 6$ mm.`],
+          [LX`Tăng $D$ lên gấp đôi thì khoảng vân thay đổi thế nào?`, LX`Tăng gấp đôi, vì $i \sim D$.`]
+        ]
+      },
+
+      '11-13': {
+        more: [
+          ['Khoảng cách, biên độ và pha', LX`<ul class="space-y-1">
+              <li>• Hai nút (hoặc hai bụng) liền kề cách nhau $\dfrac{\lambda}{2}$; một nút và một bụng liền kề cách nhau $\dfrac{\lambda}{4}$.</li>
+              <li>• Biên độ ở bụng là $2A$ ($A$ là biên độ sóng tới); nút luôn đứng yên.</li>
+              <li>• Các điểm trong cùng một bó dao động <strong>cùng pha</strong>; hai bó liền kề dao động <strong>ngược pha</strong>.</li>
+              <li>• Hai lần liên tiếp sợi dây duỗi thẳng cách nhau $\dfrac{T}{2}$.</li>
+            </ul>`],
+          ['Tần số tạo sóng dừng', LX`Hai đầu cố định: $$f = k\dfrac{v}{2\ell}, \qquad f_{\min} = \dfrac{v}{2\ell}$$ Hai tần số liên tiếp tạo được sóng dừng chênh nhau đúng $f_{\min}$.<br>Một đầu cố định, một đầu tự do: $f = (2k+1)\dfrac{v}{4\ell}$, chỉ có các họa âm bậc lẻ.`],
+          ['Ứng dụng', LX`Dây đàn là dây hai đầu cố định. Ống sáo, chai thổi là cột khí một đầu kín: đầu kín là nút, đầu hở là bụng. Sóng dừng còn dùng để đo tốc độ truyền sóng: đo $\lambda$ từ khoảng cách các nút, rồi tính $v = \lambda f$.`]
+        ],
+        examples: [
+          [LX`Dây dài $1{,}2$ m, hai đầu cố định, có $4$ bụng sóng, tần số $50$ Hz. Tính tốc độ truyền sóng.`,
+           LX`$\ell = 4\cdot\dfrac{\lambda}{2} \Rightarrow \lambda = 0{,}6$ m. $v = \lambda f = 30$ m/s.`],
+          [LX`Dây dài $1$ m, hai đầu cố định. Hai tần số liên tiếp tạo được sóng dừng là $30$ Hz và $40$ Hz. Tìm tần số nhỏ nhất và tốc độ truyền sóng.`,
+           LX`$f_{\min} = 40 - 30 = 10$ Hz. $v = 2\ell f_{\min} = 20$ m/s.`],
+          [LX`Cột khí một đầu kín dài $20$ cm, tốc độ âm $340$ m/s. Tính tần số âm cơ bản.`,
+           LX`Âm cơ bản: $\ell = \dfrac{\lambda}{4} \Rightarrow \lambda = 0{,}8$ m. $f = \dfrac{340}{0{,}8} = 425$ Hz.`]
+        ],
+        mistakes: [
+          LX`Dây hai đầu cố định có $k$ bụng thì có $k + 1$ nút, vì hai đầu dây cũng là nút.`,
+          LX`Cho rằng biên độ ở bụng là $A$. Đúng là $2A$.`,
+          LX`Áp dụng $\ell = k\dfrac{\lambda}{2}$ cho dây có một đầu tự do. Trường hợp này phải dùng $\ell = (2k+1)\dfrac{\lambda}{4}$.`
+        ],
+        units: LX`$\ell$: m • $\lambda$: m • $v$: m/s • $f$: Hz`,
+        quiz: [
+          [LX`Dây hai đầu cố định có $3$ bụng. Có bao nhiêu nút?`, LX`$4$ nút.`],
+          [LX`Khoảng cách giữa một nút và bụng liền kề là $5$ cm. Tính $\lambda$.`, LX`$\dfrac{\lambda}{4} = 5 \Rightarrow \lambda = 20$ cm.`],
+          [LX`Hai điểm thuộc hai bó sóng liền kề dao động thế nào?`, LX`Ngược pha.`]
+        ]
+      }
+    };
+
+    function lessonExtra(id) {
+      const x = LESSON_EXTRA[id];
+      if (!x) return '';
+      const card = 'bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm';
+      const body = 'text-sm text-slate-600 dark:text-slate-300 leading-relaxed';
+      const head = 'font-bold text-blue-700 dark:text-sky-400 text-base mb-2';
+      const reveal = (label, html) => `<details class="mt-1.5"><summary class="text-blue-700 dark:text-sky-400 font-semibold">${label}</summary><div class="mt-1.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/60">${html}</div></details>`;
+      return `
+        <h2 class="font-bold text-lg text-slate-800 dark:text-slate-100 mt-2">Kiến thức bổ sung</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          ${x.more.map(([t, h]) => `<div class="${card}"><h3 class="${head}">${t}</h3><div class="${body}">${h}</div></div>`).join('')}
+        </div>
+
+        <div class="${card}">
+          <h3 class="${head}">Ví dụ giải mẫu</h3>
+          <div class="${body} space-y-4">
+            ${x.examples.map(([q, s], i) => `<div><p><strong>Ví dụ ${i + 1}.</strong> ${q}</p>${reveal('Xem lời giải', s)}</div>`).join('')}
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="bg-rose-50/80 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/60 rounded-2xl p-5">
+            <h4 class="font-bold text-rose-800 dark:text-rose-300 text-sm mb-1.5">Lỗi hay gặp</h4>
+            <ul class="list-disc list-inside text-sm text-rose-900/90 dark:text-rose-200/90 space-y-1">
+              ${x.mistakes.map(m => `<li>${m}</li>`).join('')}
+            </ul>
+          </div>
+          <div class="bg-sky-50/80 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/60 rounded-2xl p-5">
+            <h4 class="font-bold text-sky-800 dark:text-sky-300 text-sm mb-1.5">Đơn vị</h4>
+            <p class="text-sm text-sky-900/90 dark:text-sky-200/90 leading-relaxed">${x.units}</p>
+          </div>
+        </div>
+
+        <div class="${card}">
+          <h3 class="${head}">Tự kiểm tra</h3>
+          <ol class="${body} space-y-3 list-decimal list-inside">
+            ${x.quiz.map(([q, a]) => `<li>${q}${reveal('Xem đáp án', a)}</li>`).join('')}
+          </ol>
+        </div>
+      `;
+    }
+
     function renderLessonBody(lessonId, grade) {
       const added = allLessons().find(ls => ls.id === lessonId && ls.file);
       if (added) return lessonFrame(`data-lesson="${added.id}"`, added.title);
-      if (lessonId === '11-1') return renderLesson1Content();
-      if (lessonId === '11-2') return renderLesson2Content();
-      if (lessonId === '11-3') return renderLesson3Content();
-      if (lessonId === '11-5') return renderLesson5Content();
-      if (lessonId === '11-6') return renderLesson6Content();
-      if (lessonId === '11-8') return renderLesson8Content();
-      if (lessonId === '11-9') return renderLesson9Content();
-      if (lessonId === '11-11') return renderLesson11Content();
-      if (lessonId === '11-12') return renderLesson12Content();
-      if (lessonId === '11-13') return renderLesson13Content();
+      if (lessonId === '11-1') return renderLesson1Content() + lessonExtra('11-1');
+      if (lessonId === '11-2') return renderLesson2Content() + lessonExtra('11-2');
+      if (lessonId === '11-3') return renderLesson3Content() + lessonExtra('11-3');
+      if (lessonId === '11-5') return renderLesson5Content() + lessonExtra('11-5');
+      if (lessonId === '11-6') return renderLesson6Content() + lessonExtra('11-6');
+      if (lessonId === '11-8') return renderLesson8Content() + lessonExtra('11-8');
+      if (lessonId === '11-9') return renderLesson9Content() + lessonExtra('11-9');
+      if (lessonId === '11-11') return renderLesson11Content() + lessonExtra('11-11');
+      if (lessonId === '11-12') return renderLesson12Content() + lessonExtra('11-12');
+      if (lessonId === '11-13') return renderLesson13Content() + lessonExtra('11-13');
       return renderPlaceholderLesson(grade);
     }
 
