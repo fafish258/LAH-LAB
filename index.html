@@ -222,6 +222,10 @@
     .l-fields label { display: grid; gap: 6px; font-weight: 500; font-size: 15px; }
     .l-ex[hidden] { display: none; }
 
+    .l-mini { margin: 12px 0 0; }
+    .l-mini canvas { display: block; width: 100%; height: 210px; border-radius: 12px; background: var(--soft); }
+    .l-mini figcaption { margin-top: 8px; font-size: 14px; line-height: 1.55; color: var(--mut); }
+    .l-mini-live { min-height: 1.55em; margin: 0 0 4px; color: var(--ink); font-weight: 500; }
     @media (min-width: 821px) { .l-phone { display: none !important; } }
     @media (max-width: 640px) { .l-stage { height: var(--hm); } }
     @media (max-width: 820px) {
@@ -837,6 +841,7 @@ QUY TẮC BẮT BUỘC:
     }
 
     function cleanupSimulations() {
+      stopMiniMotions();
       if (activeMotionRAF) {
         cancelAnimationFrame(activeMotionRAF);
         activeMotionRAF = null;
@@ -1921,7 +1926,7 @@ QUY TẮC BẮT BUỘC:
     function handleLessonMessage(e) {
       const frame = [...document.querySelectorAll('.l-frame')].find(f => f.contentWindow === e.source);
       const h = Number(e.data?.lahHeight);
-      if (frame && h > 0) frame.style.height = `${Math.min(h, 8000) + 4}px`;
+      if (frame && h > 0) frame.style.height = `${Math.min(h, 20000) + 4}px`; // bài dài trên điện thoại có thể vượt 8000px
     }
 
     function sendLessonTheme() {
@@ -1943,19 +1948,32 @@ QUY TẮC BẮT BUỘC:
       copyTextToClipboard(`Bạn là giáo viên Vật lí THPT giỏi lập trình mô phỏng. Hãy làm một trang bài học cho học sinh lớp ${grade}: "${ls.title}" (SGK Vật lí ${grade}, Kết nối tri thức với cuộc sống).
 ${NEW_LESSON.idea.trim() ? `\nMô phỏng tôi muốn: ${NEW_LESSON.idea.trim()}\n` : ''}
 Yêu cầu:
-1. Trả về ĐÚNG MỘT file HTML hoàn chỉnh, từ <!DOCTYPE html> đến </html>, trong một khối mã. Không viết tắt, không để "..." thay cho mã.
-2. Làm theo đúng cấu trúc của file mẫu bên dưới. Chép NGUYÊN VĂN đoạn từ "PHẦN CHUNG" đến "HẾT PHẦN CHUNG". Chỉ thay tiêu đề, mô phỏng, lý thuyết và nội dung 4 mục ở yêu cầu 5b.
-3. Mô phỏng vẽ bằng canvas, đúng vật lí, đúng đơn vị. Có thanh kéo cho 2 đến 3 đại lượng và một câu mô tả điều đang xảy ra. Nếu có chuyển động thì thêm nút Tạm dừng.
-4. Dễ hiểu: mỗi mô phỏng chỉ nêu một ý chính, ghi tên đại lượng ngay cạnh hình, chữ từ 12px trở lên, không bị đè lên nhau, xem được trên điện thoại rộng 340px.
-5. Có mục "Quan sát gì?" gồm 3 câu ngắn, rồi đến lý thuyết trọng tâm theo SGK, đủ các công thức và dạng bài hay gặp trong đề kiểm tra. Công thức viết trong $...$ hoặc $$...$$; trong công thức dùng \\lt thay cho dấu <.
-5b. Sau lý thuyết, có đủ 4 mục theo đúng cách trình bày của file mẫu:
-   - "Ví dụ giải mẫu": 2 đến 3 ví dụ có số liệu cụ thể, từ dễ đến khó. Lời giải đặt trong <details><summary>Xem lời giải</summary>, giải từng bước, đổi đơn vị rõ ràng.
+1. Trả về ĐÚNG MỘT file HTML hoàn chỉnh, từ <!DOCTYPE html> đến </html>, trong một khối mã. Không viết tắt, không để "..." thay cho mã, không bỏ bớt mục nào vì file dài.
+2. Làm theo đúng cấu trúc và cách trình bày của file mẫu bên dưới. Chép NGUYÊN VĂN đoạn từ "PHẦN CHUNG" đến "HẾT PHẦN CHUNG". Chỉ thay tiêu đề, các mô phỏng, lý thuyết và nội dung các mục ở yêu cầu 6.
+
+MÔ PHỎNG
+3. Mô phỏng chính ở đầu bài: vẽ bằng canvas, đúng vật lí, đúng đơn vị và tỉ lệ. Có thanh kéo cho 2 đến 3 đại lượng, hiện giá trị và đơn vị cạnh mỗi thanh, một câu mô tả điều đang xảy ra (đổi theo hình). Nếu có chuyển động thì thêm nút Tạm dừng và Chạy lại.
+4. MỖI mục lý thuyết (mỗi thẻ đánh số 1, 2, 3, ... kể cả các mục kiến thức thêm) đều có MỘT hình chuyển động nhỏ riêng, minh họa đúng ý của mục đó, đặt ngay dưới công thức của mục:
+   - Hình tự chạy lặp lại, không cần bấm. Nếu mục có nhiều trường hợp (ví dụ cùng pha và ngược pha, hai đầu cố định và một đầu tự do) thì hình lần lượt đổi qua từng trường hợp sau vài giây.
+   - Trên hình ghi tên đại lượng (d₁, λ, i, F, v, ...) và giá trị đang thay đổi; dưới hình có một dòng mô tả đổi theo hình và một câu chú thích cho biết màu nào là gì.
+   - Hình phải khớp với công thức: số liệu, tỉ lệ, chiều mũi tên và dấu đều đúng.
+   - Làm giống file mẫu: đặt <canvas class="hinh-nho" data-hinh="tên">, ngay sau là <p class="mo-ta-nho" data-live></p> và <p class="chu-thich">...</p>; rồi vẽ bằng hinhNho['tên'] = (ctx, W, H, t) => { ...; return 'câu mô tả'; }. Bộ chạy chayHinhNho trong PHẦN CHUNG đã lo việc chỉ vẽ hình đang hiện trên màn hình và đứng yên khi máy bật giảm chuyển động.
+   - Canvas rộng 100%, cao 220px theo kiểu .hinh-nho có sẵn.
+5. Dễ hiểu: mỗi hình chỉ nêu một ý chính, chữ trên hình từ 12px trở lên, không đè lên nhau, xem rõ trên điện thoại rộng 340px.
+
+NỘI DUNG
+6. Thứ tự: mô phỏng chính, "Quan sát gì?" (3 câu ngắn), các mục lý thuyết, rồi 4 mục cuối.
+   - Lý thuyết đầy đủ theo SGK: mỗi mục có định nghĩa hoặc hiện tượng, công thức ĐẦY ĐỦ (công thức gốc và các công thức suy ra hay dùng khi làm bài), ý nghĩa và đơn vị của từng đại lượng ngay dưới công thức, các trường hợp đặc biệt và cách nhận biết. Có thêm các mục kiến thức hay ra trong đề kiểm tra (trắc nghiệm, đúng/sai, trả lời ngắn, tự luận) mà SGK chỉ nhắc qua.
+   - "Ví dụ giải mẫu": 3 ví dụ có số liệu cụ thể, từ dễ đến khó, có ít nhất một bài kiểu tự luận. Lời giải đặt trong <details><summary>Xem lời giải</summary>, giải từng bước, đổi đơn vị rõ ràng.
    - "Lỗi hay gặp": 3 lỗi học sinh hay mắc ở bài này.
    - "Đơn vị": đơn vị của từng đại lượng trong bài và cách đổi.
    - "Tự kiểm tra": 3 câu ngắn, đáp án đặt trong <details><summary>Xem đáp án</summary>.
-   Mọi số liệu và đáp án phải tính lại cho đúng.
-6. Chỉ dùng màu qua hàm color(...) và biến CSS có sẵn để chạy được cả nền sáng và nền tối.
-7. Không dùng localStorage, cookie, alert, không tải thêm thư viện hay ảnh từ nơi khác.
+7. Công thức viết trong $...$ hoặc $$...$$; trong công thức dùng \\lt thay cho dấu <. Số thập phân dùng dấu phẩy: 0{,}5.
+8. Trước khi trả về, tự tính lại mọi số liệu, công thức và đáp án; sai một số là phải sửa.
+
+KĨ THUẬT
+9. Chỉ dùng màu qua hàm color(...) và biến CSS có sẵn để chạy được cả nền sáng và nền tối.
+10. Không dùng localStorage, cookie, alert, không tải thêm thư viện hay ảnh từ nơi khác.
 
 FILE MẪU (Bài 16 lớp 11):
 ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
@@ -2087,6 +2105,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
         '11-13': initLesson13Motion
       }[motionLesson];
       if (init) requestAnimationFrame(() => init());
+      if (motionLesson) requestAnimationFrame(() => startMiniMotions(root));
     }
 
     // =========================================================================
@@ -3943,6 +3962,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
             <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
               Hai nguồn sóng kết hợp là hai nguồn dao động <strong>cùng phương, cùng tần số</strong> và có <strong>độ lệch pha không đổi theo thời gian</strong>. Giao thoa là hiện tượng đặc trưng của sóng.
             </p>
+            ${miniMotion('gt-nguon', 'Các vòng tròn là đỉnh sóng phát ra từ $S_1$ (xanh) và $S_2$ (cam). Hai chấm ở nguồn luôn lên xuống cùng lúc, nên độ lệch pha $\\Delta\\varphi = 0$ không đổi.')}
           </div>
 
           <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm">
@@ -3954,7 +3974,9 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
               <div class="p-2.5 rounded-xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/50">
                 <strong class="text-rose-700 dark:text-rose-300">Cực tiểu giao thoa:</strong> $d_2 - d_1 = \\left(k + \\frac{1}{2}\\right)\\lambda \\quad (k = 0, \\pm 1, \\pm 2, \\dots)$
               </div>
+              <p>Trên đoạn $S_1S_2$: hai cực đại liền kề cách nhau $\\dfrac{\\lambda}{2}$, cực đại và cực tiểu liền kề cách nhau $\\dfrac{\\lambda}{4}$. Đường trung trực của $S_1S_2$ là cực đại $k = 0$.</p>
             </div>
+            ${miniMotion('gt-diem-m', 'Điểm $M$ chạy qua lại. Đường nét đứt là $d_1$, $d_2$. Dòng chữ trên cùng cho biết hiệu đường đi $d_2 - d_1$ bằng bao nhiêu lần $\\lambda$.')}
           </div>
 
           <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm md:col-span-2">
@@ -3963,6 +3985,11 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
               Chiếu ánh sáng đơn sắc bước sóng $\\lambda$ qua hai khe hẹp cách nhau khoảng $a$, trên màn quan sát đặt cách mặt phẳng hai khe một khoảng $D$ thu được hệ vân sáng tối xen kẽ đều đặn với khoảng vân:
               $i = \\frac{\\lambda D}{a}$.
             </p>
+            <ul class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mt-2 space-y-1">
+              <li>• Vân sáng bậc $k$: $x_s = k\\,i$; vân tối thứ $k$: $x_t = \\left(k - \\tfrac12\\right)i$.</li>
+              <li>• Bước sóng: $\\lambda = \\dfrac{a\\,i}{D}$. Đơn vị: $a$, $i$ (mm), $D$ (m), $\\lambda$ (μm).</li>
+            </ul>
+            ${miniMotion('young', 'Ánh sáng qua hai khe cách nhau $a$ tạo các vân sáng tối trên màn đặt cách khe một khoảng $D$. Màn đang lần lượt lùi ra xa rồi tiến lại gần.')}
           </div>
         </div>
       `;
@@ -5955,6 +5982,780 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
     }
 
     // =========================================================================
+    // MOTION NHỎ CHO TỪNG MỤC LÝ THUYẾT
+    // miniMotion(tên, chú thích) đặt một khung vẽ vào mục; MINI[tên](g, t) vẽ một khung hình ở thời điểm t (giây)
+    // và có thể trả về một câu mô tả điều đang xảy ra. Chỉ vẽ khung đang hiện trên màn hình.
+    // =========================================================================
+    const MINI = {};
+    let miniRAF = null, miniObs = null;
+
+    function miniMotion(name, caption) {
+      const label = escapeHtml(caption.replace(/<[^>]+>|\$/g, '').replace(/\\[a-z]+/g, ''));
+      return `<figure class="l-mini"><canvas data-mini="${name}" role="img" aria-label="${label}"></canvas>
+        <figcaption><p class="l-mini-live" data-mini-live aria-live="polite"></p>${caption}</figcaption></figure>`;
+    }
+
+    function stopMiniMotions() {
+      if (miniRAF) cancelAnimationFrame(miniRAF);
+      if (miniObs) miniObs.disconnect();
+      miniRAF = miniObs = null;
+    }
+
+    function miniPen(canvas, css) {
+      const d = Math.min(2, devicePixelRatio || 1), W = canvas.clientWidth, H = canvas.clientHeight, ctx = canvas.getContext('2d');
+      if (canvas.width !== Math.round(W * d) || canvas.height !== Math.round(H * d)) { canvas.width = Math.round(W * d); canvas.height = Math.round(H * d); }
+      ctx.setTransform(d, 0, 0, d, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      const col = n => css.getPropertyValue('--' + n).trim();
+      const g = {
+        ctx, W, H, col,
+        line(x1, y1, x2, y2, c, w = 2, dash = []) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.setLineDash(dash); ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]); },
+        dot(x, y, r, c) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); },
+        ring(x, y, r, c, w = 1.5) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke(); },
+        arrow(x1, y1, x2, y2, c, w = 2) {
+          const a = Math.atan2(y2 - y1, x2 - x1), s = 6 + w * 1.5;
+          g.line(x1, y1, x2 - s * 0.8 * Math.cos(a), y2 - s * 0.8 * Math.sin(a), c, w);
+          ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x2, y2);
+          ctx.lineTo(x2 - s * Math.cos(a - 0.45), y2 - s * Math.sin(a - 0.45)); ctx.lineTo(x2 - s * Math.cos(a + 0.45), y2 - s * Math.sin(a + 0.45)); ctx.fill();
+        },
+        // mũi tên hai đầu để ghi khoảng cách
+        span(x1, y1, x2, y2, c, label) { g.arrow((x1 + x2) / 2, (y1 + y2) / 2, x1, y1, c, 1.5); g.arrow((x1 + x2) / 2, (y1 + y2) / 2, x2, y2, c, 1.5); if (label) g.text(label, (x1 + x2) / 2, (y1 + y2) / 2 - 10, c, 'center', 12.5); },
+        text(s, x, y, c, align = 'center', size = 13) {
+          ctx.font = `600 ${size}px Lexend, sans-serif`; ctx.textAlign = align; ctx.textBaseline = 'middle';
+          ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = col('soft'); ctx.strokeText(s, x, y);
+          ctx.fillStyle = c; ctx.fillText(s, x, y);
+        }
+      };
+      return g;
+    }
+
+    function startMiniMotions(root) {
+      stopMiniMotions();
+      const list = [...root.querySelectorAll('canvas[data-mini]')].filter(c => MINI[c.dataset.mini]);
+      if (!list.length) return;
+      const shown = new Set(list);
+      miniObs = new IntersectionObserver(es => es.forEach(e => e.isIntersecting ? shown.add(e.target) : shown.delete(e.target)));
+      list.forEach(c => miniObs.observe(c));
+      const still = matchMedia('(prefers-reduced-motion: reduce)').matches, t0 = performance.now();
+      const frame = now => {
+        const css = getComputedStyle(document.documentElement), t = still ? 3 : (now - t0) / 1000;
+        shown.forEach(c => {
+          if (!c.isConnected || !c.clientWidth) return;
+          const msg = MINI[c.dataset.mini](miniPen(c, css), t);
+          const live = c.parentElement.querySelector('[data-mini-live]');
+          if (live && msg !== undefined && live.textContent !== msg) live.textContent = msg;
+        });
+        miniRAF = still ? null : requestAnimationFrame(frame);
+      };
+      miniRAF = requestAnimationFrame(frame);
+    }
+
+    const so1 = (n, le = 1) => Number(n).toFixed(le).replace('.', ',');
+
+    // ---------- Bài 12: Giao thoa sóng ----------
+    // Hai nguồn kết hợp phát sóng tròn cùng tần số, cùng pha
+    MINI['gt-nguon'] = (g, t) => {
+      const { W, H } = g, lam = Math.max(26, W / 16), y = H * 0.55, x1 = W * 0.36, x2 = W * 0.64, f = 0.5;
+      const maxR = Math.hypot(W, H) * 0.6, shift = (t * lam * f) % lam;
+      [x1, x2].forEach((x, i) => {
+        for (let r = shift; r < maxR; r += lam) {
+          g.ctx.globalAlpha = Math.max(0, 1 - r / maxR) * 0.9;
+          g.ring(x, y, r, i ? g.col('ball') : g.col('acc'), 2);
+        }
+      });
+      g.ctx.globalAlpha = 1;
+      const u = Math.sin(2 * Math.PI * f * t) * 12;
+      [[x1, 'S₁', 'acc'], [x2, 'S₂', 'ball']].forEach(([x, ten, c]) => {
+        g.line(x, y - 14, x, y + 14, g.col('mut'), 1, [3, 3]);
+        g.dot(x, y - u, 7, g.col(c));
+        g.text(ten, x, y + 28, g.col('ink'));
+      });
+      g.text('Hai nguồn cùng lên, cùng xuống', W / 2, 16, g.col('ink'));
+      return 'Hai nguồn dao động cùng tần số và luôn cùng pha: đó là hai nguồn kết hợp.';
+    };
+
+    // Điểm M chạy qua lại: so sánh hiệu đường đi với bước sóng
+    MINI['gt-diem-m'] = (g, t) => {
+      const { W, H } = g, lam = W / 9, y0 = H - 26, x1 = W / 2 - 1.5 * lam, x2 = W / 2 + 1.5 * lam;
+      const mx = W / 2 + Math.sin(t * 0.35) * W * 0.36, my = 46;
+      const d1 = Math.hypot(mx - x1, my - y0), d2 = Math.hypot(mx - x2, my - y0), k = (d2 - d1) / lam;
+      const amp = Math.abs(Math.cos(Math.PI * k)), u = amp * 14 * Math.sin(2 * Math.PI * 0.8 * t);
+      g.line(x1, y0, mx, my, g.col('acc'), 2, [6, 5]); g.line(x2, y0, mx, my, g.col('ball'), 2, [6, 5]);
+      g.text('d₁', (x1 + mx) / 2 - 12, (y0 + my) / 2, g.col('acc')); g.text('d₂', (x2 + mx) / 2 + 12, (y0 + my) / 2, g.col('ball'));
+      g.dot(x1, y0, 6, g.col('acc')); g.dot(x2, y0, 6, g.col('ball'));
+      g.text('S₁', x1, y0 + 15, g.col('ink'), 'center', 12); g.text('S₂', x2, y0 + 15, g.col('ink'), 'center', 12);
+      g.line(mx, my - 16, mx, my + 16, g.col('line'), 1);
+      g.dot(mx, my - u, 8, g.col('bad')); g.text('M', mx + 16, my - 10, g.col('ink'));
+      g.text(`d₂ − d₁ = ${so1(k, 2)}λ`, 12, 16, g.col('ink'), 'left');
+      g.text(`Biên độ tại M: ${Math.round(amp * 100)}%`, W - 12, 16, g.col('mut'), 'right', 12.5);
+      const near = Math.abs(k - Math.round(k)), half = Math.abs(k - Math.round(k - 0.5) - 0.5);
+      return near < 0.08 ? `Hiệu đường đi ≈ ${Math.round(k)}λ (số nguyên lần λ): M là cực đại, dao động mạnh nhất.`
+        : half < 0.08 ? `Hiệu đường đi ≈ ${so1(Math.round(k - 0.5) + 0.5)}λ (bán nguyên): M là cực tiểu, gần như đứng yên.`
+        : 'M ở giữa cực đại và cực tiểu: biên độ trung gian.';
+    };
+
+    // Thí nghiệm Young: khe, màn, vân; màn dịch ra xa thì khoảng vân tăng
+    MINI['young'] = (g, t) => {
+      const { W, H } = g, cy = H / 2, xs = 22, xk = W * 0.22, a = 22;
+      const D = 0.62 + 0.18 * Math.sin(t * 0.5), xm = xk + D * (W * 0.68), i = 9 + D * 18;
+      g.dot(xs, cy, 6, g.col('ball')); g.text('nguồn', xs + 4, cy + 20, g.col('mut'), 'center', 11.5);
+      g.line(xk, 8, xk, cy - a / 2 - 3, g.col('ink'), 4); g.line(xk, cy - a / 2 + 3, xk, cy + a / 2 - 3, g.col('ink'), 4); g.line(xk, cy + a / 2 + 3, xk, H - 8, g.col('ink'), 4);
+      g.span(xk - 12, cy - a / 2, xk - 12, cy + a / 2, g.col('acc')); g.text('a', xk - 24, cy, g.col('acc'));
+      for (let k = -3; k <= 3; k++) {
+        g.ctx.globalAlpha = 0.35;
+        g.line(xk, cy - a / 2, xm, cy + k * i, g.col('ball'), 1); g.line(xk, cy + a / 2, xm, cy + k * i, g.col('ball'), 1);
+      }
+      g.ctx.globalAlpha = 1;
+      for (let y = 6; y < H - 6; y += 2) {
+        const I = Math.cos(Math.PI * (y - cy) / i) ** 2;
+        g.ctx.globalAlpha = 0.15 + 0.85 * I; g.line(xm - 5, y, xm + 5, y, g.col('ball'), 2);
+      }
+      g.ctx.globalAlpha = 1;
+      g.span(xk, H - 14, xm, H - 14, g.col('acc'), 'D');
+      g.span(xm + 16, cy, xm + 16, cy + i, g.col('bad')); g.text('i', xm + 26, cy + i / 2, g.col('bad'));
+      g.text('i = λD/a', W - 10, 16, g.col('ink'), 'right');
+      return D > 0.7 ? 'Màn ra xa (D tăng): các vân giãn ra, khoảng vân i tăng.' : 'Màn lại gần (D giảm): các vân sít lại, khoảng vân i giảm.';
+    };
+
+    // Hai nguồn cùng pha và ngược pha: vân giữa là cực đại hay cực tiểu
+    MINI['gt-nguoc-pha'] = (g, t) => {
+      const { W, H } = g, lam = W / 10, y0 = H - 8, x1 = W / 2 - 1.25 * lam, x2 = W / 2 + 1.25 * lam;
+      const nguoc = Math.floor(t / 5) % 2 === 1, s = nguoc ? -1 : 1, wt = 2 * Math.PI * 0.6 * t, step = 6, k = 2 * Math.PI / lam;
+      for (let x = 0; x < W; x += step) for (let y = 0; y < H; y += step) {
+        const r1 = Math.hypot(x - x1, y - y0), r2 = Math.hypot(x - x2, y - y0);
+        const v = (Math.cos(k * r1 - wt) + s * Math.cos(k * r2 - wt)) / 2;
+        g.ctx.globalAlpha = 0.12 + 0.75 * Math.abs(v); g.ctx.fillStyle = v > 0 ? g.col('acc') : g.col('pen');
+        g.ctx.fillRect(x, y, step, step);
+      }
+      g.ctx.globalAlpha = 1;
+      g.line(W / 2, 0, W / 2, H, g.col('bad'), 2, [6, 5]);
+      g.dot(x1, y0 - 4, 6, g.col('ball')); g.dot(x2, y0 - 4, 6, g.col('ball'));
+      g.text(nguoc ? 'Hai nguồn NGƯỢC pha' : 'Hai nguồn CÙNG pha', 12, 16, g.col('ink'), 'left');
+      g.text('trung trực', W / 2 + 6, 36, g.col('bad'), 'left', 12);
+      return nguoc ? 'Ngược pha: đường trung trực đứng yên, là một cực tiểu.' : 'Cùng pha: đường trung trực dao động mạnh nhất, là cực đại k = 0.';
+    };
+
+    // Đếm cực đại trên đoạn S1S2 (S1S2 = 10/3 λ như ví dụ)
+    MINI['gt-dem'] = (g, t) => {
+      const { W, H } = g, L = W * 0.84, lam = L / (10 / 3), x0 = W / 2, y = H / 2 + 8, A = Math.min(34, H * 0.22);
+      const c = Math.cos(2 * Math.PI * 0.7 * t);
+      g.line(x0 - L / 2, y, x0 + L / 2, y, g.col('line'), 1.5);
+      g.ctx.beginPath();
+      for (let x = -L / 2; x <= L / 2; x += 2) g.ctx.lineTo(x0 + x, y - A * Math.cos(2 * Math.PI * x / lam) * c);
+      g.ctx.strokeStyle = g.col('acc'); g.ctx.lineWidth = 3; g.ctx.stroke();
+      for (let k = -3; k <= 3; k++) {
+        const x = x0 + k * lam / 2;
+        g.dot(x, y, 5, g.col('bad')); g.text(String(k), x, y + A + 16, g.col('bad'), 'center', 12);
+      }
+      g.dot(x0 - L / 2, y, 7, g.col('ball')); g.dot(x0 + L / 2, y, 7, g.col('ball'));
+      g.text('S₁', x0 - L / 2, y - 16, g.col('ink'), 'center', 12); g.text('S₂', x0 + L / 2, y - 16, g.col('ink'), 'center', 12);
+      g.span(x0, y + A + 30, x0 + lam / 2, y + A + 30, g.col('mut'));
+      g.text('λ/2', x0 + lam / 4, y + A + 42, g.col('mut'), 'center', 12);
+      g.text('S₁S₂ = 10/3 λ', 12, 16, g.col('ink'), 'left');
+      return 'Các cực đại (chấm đỏ) cách nhau λ/2. Có 7 giá trị k từ −3 đến 3: 7 cực đại.';
+    };
+
+    // Vị trí vân sáng, vân tối và khoảng cách giữa hai vân
+    MINI['young-van'] = (g, t) => {
+      const { W, H } = g, i = W / 11, x0 = W / 2, y = 54, h = 34;
+      for (let x = 0; x < W; x += 2) { g.ctx.globalAlpha = 0.1 + 0.9 * Math.cos(Math.PI * (x - x0) / i) ** 2; g.line(x, y - h / 2, x, y + h / 2, g.col('ball'), 2); }
+      g.ctx.globalAlpha = 1;
+      for (let k = -5; k <= 5; k++) g.text(String(k), x0 + k * i, y + h / 2 + 12, g.col('mut'), 'center', 11);
+      g.text('O', x0, y - h / 2 - 10, g.col('ink'), 'center', 12);
+      const cases = [
+        { kind: 's', k: 2, msg: 'Vân sáng bậc 2: x = 2i.' },
+        { kind: 't', k: 3, msg: 'Vân tối thứ 3: x = (3 − ½)i = 2,5i.' },
+        { pair: 'hai', msg: 'Sáng bậc 2 và tối thứ 3 ở HAI BÊN O: Δx = 2i + 2,5i = 4,5i.' },
+        { pair: 'cung', msg: 'Cùng MỘT BÊN O: Δx = 2,5i − 2i = 0,5i.' },
+        { run: 5, msg: '5 vân sáng liên tiếp chỉ có 4 khoảng vân: L = 4i.' }
+      ];
+      const c = cases[Math.floor(t / 3.5) % cases.length], yb = y + h / 2 + 34;
+      const mark = (x, color) => g.arrow(x, yb + 22, x, y + h / 2 + 2, color, 2);
+      if (c.kind === 's') { mark(x0 + 2 * i, g.col('bad')); g.span(x0, yb + 30, x0 + 2 * i, yb + 30, g.col('bad'), '2i'); }
+      if (c.kind === 't') { mark(x0 + 2.5 * i, g.col('acc')); g.span(x0, yb + 30, x0 + 2.5 * i, yb + 30, g.col('acc'), '2,5i'); }
+      if (c.pair === 'hai') { mark(x0 - 2 * i, g.col('bad')); mark(x0 + 2.5 * i, g.col('acc')); g.span(x0 - 2 * i, yb + 30, x0 + 2.5 * i, yb + 30, g.col('ink'), '4,5i'); }
+      if (c.pair === 'cung') { mark(x0 + 2 * i, g.col('bad')); mark(x0 + 2.5 * i, g.col('acc')); g.span(x0 + 2 * i, yb + 30, x0 + 2.5 * i, yb + 30, g.col('ink'), '0,5i'); }
+      if (c.run) { for (let k = -2; k <= 2; k++) mark(x0 + k * i, g.col('bad')); g.span(x0 - 2 * i, yb + 30, x0 + 2 * i, yb + 30, g.col('ink'), '4i'); }
+      return c.msg;
+    };
+
+    // Sai số tỉ đối cộng dồn (số liệu của ví dụ: a, D, i)
+    MINI['sai-so'] = (g, t) => {
+      const { W, H } = g, parts = [['Δa/a', 0.020, 'acc'], ['ΔD/D', 0.031, 'ball'], ['Δi/i', 0.010, 'bad']];
+      const p = (t % 8) / 8, x0 = 70, scale = (W - x0 - 70) / 0.07;
+      let sum = 0;
+      parts.forEach(([ten, v, c], n) => {
+        const k = Math.min(1, Math.max(0, p * 4 - n)), y = 24 + n * 26;
+        g.text(ten, x0 - 8, y, g.col('ink'), 'right', 12.5);
+        g.line(x0, y, x0 + v * scale * k, y, g.col(c), 12);
+        if (k === 1) g.text(so1(v, 3), x0 + v * scale + 8, y, g.col('mut'), 'left', 12);
+      });
+      const k = Math.min(1, Math.max(0, p * 4 - 3)), y = 24 + 3 * 26 + 6;
+      g.text('Δλ/λ', x0 - 8, y, g.col('ink'), 'right', 12.5);
+      parts.forEach(([, v, c]) => { g.line(x0 + sum * scale * k, y, x0 + (sum + v) * scale * k, y, g.col(c), 14); sum += v; });
+      if (k === 1) g.text('≈ 0,061', x0 + sum * scale + 8, y, g.col('ink'), 'left', 12.5);
+      const yl = H - 20;
+      if (k === 1) {
+        const lx = W / 2, s = 1100;
+        g.line(lx - 0.1 * s / 2, yl, lx + 0.1 * s / 2, yl, g.col('line'), 1.5);
+        g.line(lx - 0.04 * s / 2, yl, lx + 0.04 * s / 2, yl, g.col('acc'), 6);
+        g.dot(lx, yl, 6, g.col('bad'));
+        g.text('λ = 0,60 ± 0,04 μm', lx, yl - 16, g.col('ink'), 'center', 12.5);
+      }
+      return k < 1 ? 'Cộng các sai số tỉ đối của a, D và i lại với nhau.' : 'Tổng ≈ 0,061, nên Δλ ≈ 0,061 · 0,60 ≈ 0,04 μm.';
+    };
+
+    // ---------- Công cụ vẽ dùng chung cho các motion ----------
+    // Lò xo nằm ngang từ tường tới quả nặng
+    function miniSpring(g, x1, x2, y, c) {
+      const n = 12, step = (x2 - x1) / n;
+      g.ctx.beginPath(); g.ctx.moveTo(x1, y);
+      for (let k = 1; k < n; k++) g.ctx.lineTo(x1 + k * step, y + (k % 2 ? -7 : 7));
+      g.ctx.lineTo(x2, y); g.ctx.strokeStyle = c; g.ctx.lineWidth = 2; g.ctx.stroke();
+    }
+    // Đường cong y = fn(x) trên đoạn [x1, x2]
+    function miniCurve(g, fn, x1, x2, c, w = 2.5, dash = []) {
+      g.ctx.beginPath();
+      for (let x = x1; x <= x2; x += 2) g.ctx.lineTo(x, fn(x));
+      g.ctx.strokeStyle = c; g.ctx.lineWidth = w; g.ctx.setLineDash(dash); g.ctx.stroke(); g.ctx.setLineDash([]);
+    }
+    // Trục ngang có vạch −A, O, +A
+    function miniAxis(g, cx, y, A, labels = ['−A', 'O', '+A']) {
+      g.line(cx - A - 18, y, cx + A + 18, y, g.col('line'), 1.5);
+      [[-A, labels[0]], [0, labels[1]], [A, labels[2]]].forEach(([dx, s]) => { g.line(cx + dx, y - 5, cx + dx, y + 5, g.col('mut'), 1.5); g.text(s, cx + dx, y + 16, g.col('mut'), 'center', 12); });
+    }
+    // Khung đồ thị: trục t sang phải, trục tung ở x0
+    function miniGraph(g, x0, x1, yMid, h, tLabel = 't', yLabel = 'x') {
+      g.arrow(x0, yMid, x1, yMid, g.col('mut'), 1.2); g.arrow(x0, yMid + h, x0, yMid - h - 6, g.col('mut'), 1.2);
+      g.text(tLabel, x1 - 4, yMid + 12, g.col('mut'), 'right', 12); g.text(yLabel, x0 + 8, yMid - h - 4, g.col('mut'), 'left', 12);
+    }
+    const piStr = r => {
+      const k = Math.round(r / (Math.PI / 6));
+      if (Math.abs(r - k * Math.PI / 6) > 0.02) return so1(r, 2);
+      const map = { 0: '0', 1: 'π/6', 2: 'π/3', 3: 'π/2', 4: '2π/3', 5: '5π/6', 6: 'π' };
+      return (k < 0 ? '−' : '') + map[Math.abs(k)];
+    };
+
+    // ---------- Bài 1: Dao động điều hòa ----------
+    MINI['dd-tuan-hoan'] = (g, t) => {
+      const { W, H } = g, T = 2, A = Math.min(W * 0.3, 120), cx = W / 2 + 20, y = H / 2, x = A * Math.cos(TAU * t / T);
+      g.line(34, y - 30, 34, y + 30, g.col('ink'), 4); miniSpring(g, 34, cx + x - 16, y, g.col('mut'));
+      g.line(cx, y - 40, cx, y + 40, g.col('ok'), 1.5, [4, 4]); g.text('VTCB O', cx, y - 50, g.col('ok'), 'center', 12);
+      g.dot(cx + x, y, 16, g.col('ball'));
+      const n = Math.floor(t / T);
+      g.text(`t = ${so1(t % 100, 1)} s`, 12, 16, g.col('ink'), 'left'); g.text(`Đã lặp lại ${n} lần`, W - 12, 16, g.col('mut'), 'right', 12.5);
+      return 'Vật chuyển động qua lại quanh VTCB O. Cứ sau T = 2 s, vị trí và chiều chuyển động lặp lại như cũ: dao động tuần hoàn.';
+    };
+    MINI['dd-phuong-trinh'] = (g, t) => {
+      const { W, H } = g, A = Math.min(W * 0.36, 150), cx = W / 2, y = H / 2 + 10, w = Math.PI, phi = Math.PI / 3;
+      const x = 5 * Math.cos(w * t + phi), px = cx + A * x / 5;
+      miniAxis(g, cx, y + 26, A, ['−5', '0', '+5 cm']);
+      g.line(px, y + 26, px, y, g.col('line'), 1, [3, 3]); g.dot(px, y, 14, g.col('ball'));
+      g.text('x = 5cos(πt + π/3) cm', 12, 16, g.col('ink'), 'left');
+      g.text(`x = ${so1(x, 2)} cm`, px, y - 26, g.col('bad'), 'center', 13);
+      return `Lúc t = ${so1(t % 100, 1)} s: thay vào phương trình được x = ${so1(x, 2)} cm.`;
+    };
+    MINI['dd-dai-luong'] = (g, t) => {
+      const { W, H } = g, A = Math.min(W * 0.34, 140), cx = W / 2, y = H / 2 - 6, w = 1.6, phi = 0;
+      const Phi = (w * t + phi) % TAU, px = cx + A * Math.cos(w * t + phi);
+      miniAxis(g, cx, y, A);
+      g.dot(px, y, 12, g.col('ball'));
+      g.span(cx, y + 34, cx + A, y + 34, g.col('acc'), 'A'); g.span(cx - A, y + 64, cx + A, y + 64, g.col('bad'), 'L = 2A');
+      g.text(`Pha Φ = ωt + φ = ${so1(Phi, 2)} rad`, 12, 16, g.col('ink'), 'left', 12.5);
+      return 'Biên độ A là li độ lớn nhất; quỹ đạo là đoạn thẳng dài 2A. Pha Φ tăng đều theo thời gian.';
+    };
+    MINI['dd-do-thi'] = (g, t) => {
+      const { W, H } = g, y0 = H / 2, A = H * 0.34, x0 = 70, sp = 50, T = 2;
+      const xNow = A * Math.cos(TAU * t / T);
+      g.line(30, y0 - A - 8, 30, y0 + A + 8, g.col('line'), 1.5); g.dot(30, y0 - xNow, 10, g.col('ball'));
+      miniGraph(g, x0, W - 10, y0, A + 4);
+      const span = (W - 20 - x0) / sp; // số giây vừa khung
+      miniCurve(g, X => y0 - A * Math.cos(TAU * (t - (X - x0) / sp) / T), x0, W - 14, g.col('acc'));
+      g.line(30, y0 - xNow, x0, y0 - xNow, g.col('line'), 1, [3, 3]); g.dot(x0, y0 - xNow, 5, g.col('bad'));
+      g.text(`T = ${T} s`, W - 12, 16, g.col('mut'), 'right', 12.5);
+      return span > 0 ? 'Vị trí quả cầu được vẽ liên tục theo thời gian: đồ thị li độ – thời gian là đường hình sin.' : '';
+    };
+    MINI['dd-tim-phi'] = (g, t) => {
+      const { W, H } = g, cases = [
+        { phi: 0, msg: 'Ở biên dương x₀ = A: φ = 0.' },
+        { phi: -Math.PI / 2, msg: 'Qua VTCB theo chiều dương: φ = −π/2.' },
+        { phi: Math.PI / 3, msg: 'Ở x₀ = A/2, đi theo chiều âm: φ = π/3.' },
+        { phi: -Math.PI / 3, msg: 'Ở x₀ = A/2, đi theo chiều dương: φ = −π/3.' },
+        { phi: Math.PI, msg: 'Ở biên âm x₀ = −A: φ = π.' }
+      ];
+      const c = cases[Math.floor(t / 3.5) % cases.length], R = Math.min(H * 0.36, 70), cx = W * 0.32, cy = H / 2;
+      g.ring(cx, cy, R, g.col('line'), 1.5); g.line(cx - R - 14, cy, cx + R + 14, cy, g.col('mut'), 1.2);
+      const mx = cx + R * Math.cos(c.phi), my = cy - R * Math.sin(c.phi);
+      g.arrow(cx, cy, mx, my, g.col('acc'), 2.5); g.line(mx, my, mx, cy, g.col('mut'), 1, [3, 3]); g.dot(mx, cy, 7, g.col('ball'));
+      const dir = -Math.sin(c.phi); // dấu vận tốc lúc t = 0
+      if (Math.abs(dir) > 0.05) g.arrow(mx, cy + 18, mx + Math.sign(dir) * 28, cy + 18, g.col('bad'), 2);
+      g.text(`φ = ${piStr(c.phi)}`, W * 0.72, cy - 20, g.col('ink'), 'center', 15);
+      g.text(dir > 0.05 ? 'đi theo chiều dương' : dir < -0.05 ? 'đi theo chiều âm' : 'đang ở biên', W * 0.72, cy + 10, g.col('bad'), 'center', 12.5);
+      return c.msg;
+    };
+    MINI['dd-tron-deu'] = (g, t) => {
+      const { W, H } = g, R = Math.min(H * 0.38, 76), cx = W / 2, cy = H / 2, w = 1.2, a = w * t;
+      g.ring(cx, cy, R, g.col('line'), 1.5); g.line(cx - R - 20, cy, cx + R + 20, cy, g.col('mut'), 1.2); g.text('x', cx + R + 24, cy - 10, g.col('mut'), 'center', 12);
+      const mx = cx + R * Math.cos(a), my = cy - R * Math.sin(a);
+      g.ctx.beginPath(); g.ctx.moveTo(cx, cy); g.ctx.arc(cx, cy, 22, 0, -(a % TAU), true); g.ctx.strokeStyle = g.col('ball'); g.ctx.lineWidth = 2; g.ctx.stroke();
+      g.line(cx, cy, mx, my, g.col('acc'), 2); g.dot(mx, my, 8, g.col('acc')); g.text('M', mx + 12, my - 10, g.col('acc'), 'center', 12);
+      g.line(mx, my, mx, cy, g.col('mut'), 1, [3, 3]); g.dot(mx, cy, 8, g.col('ball')); g.text('P', mx, cy + 18, g.col('ball'), 'center', 12);
+      g.text(`Δα = ωt = ${so1(a % TAU, 2)} rad`, 12, 16, g.col('ink'), 'left', 12.5);
+      return 'M quay đều trên đường tròn bán kính A; hình chiếu P của M lên trục x dao động điều hòa.';
+    };
+
+    // ---------- Bài 2: Mô tả dao động điều hòa ----------
+    MINI['dd-T-f'] = (g, t) => {
+      const { W, H } = g, T = 1.6, A = Math.min(W * 0.32, 130), cx = W / 2, y = H / 2 + 8, tt = t % 16;
+      miniAxis(g, cx, y + 26, A); g.dot(cx + A * Math.cos(TAU * tt / T), y, 13, g.col('ball'));
+      const n = Math.floor(tt / T);
+      g.text(`t = ${so1(tt, 1)} s`, 12, 16, g.col('ink'), 'left'); g.text(`Số dao động toàn phần: ${n}`, W - 12, 16, g.col('acc'), 'right', 12.5);
+      return `T = 1,6 s là thời gian một dao động toàn phần; f = 1/T = 0,625 Hz; ω = 2π/T ≈ 3,93 rad/s.`;
+    };
+    MINI['dd-pha'] = (g, t) => {
+      const { W, H } = g, R = Math.min(H * 0.36, 72), cx = W * 0.3, cy = H / 2, a = (0.9 * t) % TAU;
+      g.ring(cx, cy, R, g.col('line'), 1.5); g.line(cx - R - 12, cy, cx + R + 12, cy, g.col('mut'), 1.2);
+      const mx = cx + R * Math.cos(a), my = cy - R * Math.sin(a);
+      g.ctx.beginPath(); g.ctx.arc(cx, cy, 20, 0, -a, true); g.ctx.strokeStyle = g.col('ball'); g.ctx.lineWidth = 2.5; g.ctx.stroke();
+      g.arrow(cx, cy, mx, my, g.col('acc'), 2.5); g.line(mx, my, mx, cy, g.col('mut'), 1, [3, 3]); g.dot(mx, cy, 7, g.col('ball'));
+      const v = -Math.sin(a), x = Math.cos(a);
+      g.text(`Φ = ${so1(a, 2)} rad`, W * 0.72, cy - 30, g.col('ink'), 'center', 14);
+      g.text(`x = ${so1(x, 2)}A`, W * 0.72, cy, g.col('mut'), 'center', 12.5);
+      g.text(v > 0.05 ? 'đi chiều dương' : v < -0.05 ? 'đi chiều âm' : 'ở biên', W * 0.72, cy + 24, g.col('bad'), 'center', 12.5);
+      return 'Biết pha Φ là biết cả vị trí (hình chiếu) lẫn chiều chuyển động của vật.';
+    };
+    MINI['dd-lech-pha'] = (g, t) => {
+      const { W, H } = g, cases = [[0, 'Cùng pha: Δφ = 0, hai vật luôn ở cùng vị trí, cùng chiều.'], [Math.PI / 2, 'Vuông pha: Δφ = π/2, vật này ở biên thì vật kia qua VTCB.'], [Math.PI, 'Ngược pha: Δφ = π, vật này ở biên dương thì vật kia ở biên âm.']];
+      const [d, msg] = cases[Math.floor(t / 4) % 3], A = Math.min(W * 0.32, 130), cx = W / 2, w = 2.2;
+      [[H * 0.34, 0, 'x₁', 'acc'], [H * 0.72, d, 'x₂', 'ball']].forEach(([y, p, s, c]) => {
+        miniAxis(g, cx, y + 18, A, ['', '', '']); g.dot(cx + A * Math.cos(w * t + p), y, 11, g.col(c)); g.text(s, 16, y, g.col(c), 'left');
+      });
+      g.text(`Δφ = ${piStr(d)}`, W - 12, 16, g.col('ink'), 'right');
+      return msg;
+    };
+    MINI['dd-doc-do-thi'] = (g, t) => {
+      const { W, H } = g, y0 = H / 2 + 4, A = H * 0.3, x0 = 40, T = (W - 60) / 2.3, phi = -Math.PI / 3;
+      const f = X => y0 - A * Math.cos(TAU * (X - x0) / T + phi);
+      miniGraph(g, x0, W - 8, y0, A + 8);
+      miniCurve(g, f, x0, W - 12, g.col('acc'));
+      const p1 = x0 + T * (-phi / TAU), p2 = p1 + T;
+      g.span(p1, y0 - A - 12, p2, y0 - A - 12, g.col('bad'), 'T');
+      g.line(p2 + T / 4, y0, p2 + T / 4, y0 - A, g.col('ball'), 1.5); g.text('A', p2 + T / 4 + 10, y0 - A / 2, g.col('ball'));
+      g.dot(x0, f(x0), 6, g.col('bad')); g.text('x₀ = A/2', x0 + 8, f(x0) + 16, g.col('bad'), 'left', 12);
+      const cur = x0 + ((t * 60) % (W - x0 - 14)); g.dot(cur, f(cur), 6, g.col('ink'));
+      return 'Đọc A ở đỉnh; T là khoảng giữa hai đỉnh liên tiếp; lúc t = 0 đồ thị đi lên nên vật đi chiều dương, φ < 0.';
+    };
+    MINI['dd-thoi-gian'] = (g, t) => {
+      const { W, H } = g, T = 6, A = Math.min(W * 0.36, 150), cx = W / 2, y = H / 2, tt = t % (T / 4);
+      const x = A * Math.sin(TAU * tt / T); // đi từ O ra biên dương trong T/4
+      miniAxis(g, cx, y + 20, A, ['−A', 'O', '+A']); g.line(cx + A / 2, y + 15, cx + A / 2, y + 25, g.col('mut'), 1.5); g.text('A/2', cx + A / 2, y + 36, g.col('mut'), 'center', 12);
+      g.span(cx, y - 30, cx + A / 2, y - 30, g.col('acc'), 'T/12'); g.span(cx + A / 2, y - 30, cx + A, y - 30, g.col('ball'), 'T/6');
+      g.span(cx, y - 64, cx + A, y - 64, g.col('bad'), 'T/4');
+      g.dot(cx + x, y, 11, g.col('ink'));
+      return x < A / 2 ? 'Từ O đến A/2 vật đi nhanh: chỉ mất T/12.' : 'Từ A/2 ra biên vật chậm dần: mất T/6. Cả đoạn O đến A mất T/4.';
+    };
+
+    // ---------- Bài 3: Vận tốc, gia tốc ----------
+    MINI['v-vec'] = (g, t) => {
+      const { W, H } = g, A = Math.min(W * 0.34, 140), cx = W / 2, y = H / 2 + 8, w = 1.5, x = Math.cos(w * t), v = -Math.sin(w * t);
+      miniAxis(g, cx, y + 26, A); const px = cx + A * x; g.dot(px, y, 12, g.col('ball'));
+      if (Math.abs(v) > 0.03) g.arrow(px, y - 24, px + v * 70, y - 24, g.col('acc'), 3);
+      g.text(`|v| = ${Math.round(Math.abs(v) * 100)}% v_max`, 12, 16, g.col('acc'), 'left', 12.5);
+      return Math.abs(v) > 0.95 ? 'Qua VTCB: tốc độ lớn nhất, v_max = ωA.' : Math.abs(v) < 0.15 ? 'Gần biên: vật dừng lại rồi đổi chiều, v = 0.' : 'Vận tốc luôn cùng chiều chuyển động.';
+    };
+    MINI['a-vec'] = (g, t) => {
+      const { W, H } = g, A = Math.min(W * 0.34, 140), cx = W / 2, y = H / 2 + 8, w = 1.5, x = Math.cos(w * t);
+      miniAxis(g, cx, y + 26, A); const px = cx + A * x; g.dot(px, y, 12, g.col('ball'));
+      if (Math.abs(x) > 0.03) g.arrow(px, y - 24, px - x * 70, y - 24, g.col('bad'), 3);
+      g.text('a = −ω²x', 12, 16, g.col('bad'), 'left');
+      return Math.abs(x) > 0.95 ? 'Ở biên: gia tốc lớn nhất, a_max = ω²A, hướng về O.' : Math.abs(x) < 0.12 ? 'Qua VTCB: a = 0 rồi đổi chiều.' : 'Gia tốc luôn hướng về VTCB O, độ lớn tỉ lệ với |x|.';
+    };
+    MINI['he-thuc'] = (g, t) => {
+      const { W, H } = g, cx = W / 2, cy = H / 2, rx = Math.min(W * 0.32, 130), ry = H * 0.36, w = 1.3;
+      g.arrow(cx - rx - 16, cy, cx + rx + 20, cy, g.col('mut'), 1.2); g.arrow(cx, cy + ry + 10, cx, cy - ry - 14, g.col('mut'), 1.2);
+      g.text('x', cx + rx + 22, cy - 10, g.col('mut'), 'center', 12); g.text('v', cx + 10, cy - ry - 12, g.col('mut'), 'left', 12);
+      g.ctx.beginPath(); g.ctx.ellipse(cx, cy, rx, ry, 0, 0, TAU); g.ctx.strokeStyle = g.col('acc'); g.ctx.lineWidth = 2.5; g.ctx.stroke();
+      const x = Math.cos(w * t), v = -Math.sin(w * t);
+      g.dot(cx + rx * x, cy - ry * v, 7, g.col('bad'));
+      g.text('A', cx + rx, cy + 14, g.col('mut'), 'center', 12); g.text('ωA', cx - 14, cy - ry, g.col('mut'), 'right', 12);
+      return `Điểm (x, v) chạy trên elip: (x/A)² + (v/ωA)² = ${so1(x * x + v * v, 2)} luôn bằng 1.`;
+    };
+    MINI['xva-dothi'] = (g, t) => {
+      const { W, H } = g, x0 = 40, T = (W - 60) / 1.6, rows = [['x', 0, 'acc'], ['v', Math.PI / 2, 'ball'], ['a', Math.PI, 'bad']], h = H / 3;
+      const cur = x0 + ((t * 40) % (W - x0 - 14));
+      rows.forEach(([s, p, c], i) => {
+        const y0 = h * i + h / 2, A = h * 0.34;
+        g.line(x0, y0, W - 8, y0, g.col('line'), 1); g.text(s, 16, y0, g.col(c), 'left', 13);
+        miniCurve(g, X => y0 - A * Math.cos(TAU * (X - x0) / T + p), x0, W - 12, g.col(c), 2.2);
+        g.dot(cur, y0 - A * Math.cos(TAU * (cur - x0) / T + p), 5, g.col(c));
+      });
+      g.line(cur, 4, cur, H - 4, g.col('mut'), 1, [3, 3]);
+      return 'v sớm pha π/2 so với x; a sớm pha π/2 so với v, tức ngược pha với x.';
+    };
+    MINI['nhanh-cham'] = (g, t) => {
+      const { W, H } = g, A = Math.min(W * 0.34, 140), cx = W / 2, y = H / 2 + 14, w = 1.2, x = Math.cos(w * t), v = -Math.sin(w * t);
+      miniAxis(g, cx, y + 26, A); const px = cx + A * x; g.dot(px, y, 12, g.col('ball'));
+      if (Math.abs(v) > 0.03) g.arrow(px, y - 22, px + v * 60, y - 22, g.col('acc'), 3);
+      if (Math.abs(x) > 0.03) g.arrow(px, y - 44, px - x * 60, y - 44, g.col('bad'), 3);
+      g.text('v', 14, y - 22, g.col('acc'), 'left'); g.text('a', 14, y - 44, g.col('bad'), 'left');
+      const fast = v * -x > 0;
+      g.text(fast ? 'NHANH DẦN' : 'CHẬM DẦN', W - 12, 16, fast ? g.col('ok') : g.col('bad'), 'right', 13);
+      return fast ? 'Đi từ biên về O: v và a cùng chiều, vật nhanh dần.' : 'Đi từ O ra biên: v và a ngược chiều, vật chậm dần.';
+    };
+
+    // ---------- Bài 5: Năng lượng ----------
+    MINI['w-cot'] = (g, t) => {
+      const { W, H } = g, A = Math.min(W * 0.26, 110), cx = W * 0.4, y = H / 2, x = Math.cos(1.4 * t);
+      g.line(20, y - 26, 20, y + 26, g.col('ink'), 4); miniSpring(g, 20, cx + A * x - 14, y, g.col('mut')); g.dot(cx + A * x, y, 14, g.col('ball'));
+      g.line(cx, y - 34, cx, y + 34, g.col('ok'), 1, [4, 4]);
+      const bx = W * 0.78, bh = H * 0.7, base = H * 0.86, wd = 1 - x * x, wt = x * x;
+      [[bx - 30, wd, 'Wđ', 'acc'], [bx, wt, 'Wt', 'ball'], [bx + 30, 1, 'W', 'bad']].forEach(([X, v, s, c]) => { g.line(X, base, X, base - v * bh, g.col(c), 18); g.text(s, X, base + 12, g.col('ink'), 'center', 12); });
+      return `Wđ = ${Math.round(wd * 100)}% W, Wt = ${Math.round(wt * 100)}% W: chuyển hóa qua lại nhưng tổng W không đổi.`;
+    };
+    MINI['w-parabol'] = (g, t) => {
+      const { W, H } = g, cx = W / 2, A = Math.min(W * 0.36, 150), base = H - 28, top = 26, s = (base - top), x = Math.cos(1.2 * t);
+      g.line(cx - A - 14, base, cx + A + 14, base, g.col('mut'), 1.2); g.text('x', cx + A + 16, base + 12, g.col('mut'), 'center', 12);
+      g.text('−A', cx - A, base + 14, g.col('mut'), 'center', 12); g.text('+A', cx + A, base + 14, g.col('mut'), 'center', 12);
+      miniCurve(g, X => base - s * ((X - cx) / A) ** 2, cx - A, cx + A, g.col('ball'));
+      miniCurve(g, X => base - s * (1 - ((X - cx) / A) ** 2), cx - A, cx + A, g.col('acc'));
+      g.line(cx - A, top, cx + A, top, g.col('bad'), 2, [6, 4]);
+      const px = cx + A * x; g.line(px, base, px, top, g.col('mut'), 1, [3, 3]);
+      g.dot(px, base - s * x * x, 6, g.col('ball')); g.dot(px, base - s * (1 - x * x), 6, g.col('acc'));
+      g.text('W', cx + A + 6, top, g.col('bad'), 'left', 12); g.text('Wt', 14, 16, g.col('ball'), 'left'); g.text('Wđ', 44, 16, g.col('acc'), 'left');
+      return 'Wt là parabol, Wđ là parabol úp xuống; tổng hai đường luôn bằng đường ngang W = ½kA².';
+    };
+    MINI['w-bang-nhau'] = (g, t) => {
+      const { W, H } = g, A = Math.min(W * 0.36, 150), cx = W / 2, y = H / 2 + 10, x = Math.cos(1.2 * t), r = A / Math.SQRT2;
+      miniAxis(g, cx, y + 22, A);
+      [-r, r].forEach(d => { g.line(cx + d, y - 30, cx + d, y + 30, g.col('acc'), 2, [5, 4]); g.text(d < 0 ? '−A/√2' : 'A/√2', cx + d, y - 40, g.col('acc'), 'center', 12); });
+      const near = Math.abs(Math.abs(x) - Math.SQRT1_2) < 0.05;
+      g.dot(cx + A * x, y, near ? 15 : 12, near ? g.col('bad') : g.col('ball'));
+      return near ? 'Đúng lúc này Wđ = Wt = W/2.' : 'Vật đi qua x = ±A/√2 thì động năng bằng thế năng; hai lần liên tiếp cách nhau T/4.';
+    };
+    MINI['w-theo-t'] = (g, t) => {
+      const { W, H } = g, x0 = 40, T = (W - 60) / 1.5, base = H - 24, top = 24, s = base - top;
+      g.arrow(x0, base, W - 6, base, g.col('mut'), 1.2); g.arrow(x0, base, x0, top - 10, g.col('mut'), 1.2); g.text('t', W - 10, base + 12, g.col('mut'), 'center', 12);
+      g.line(x0, top, W - 10, top, g.col('bad'), 1.5, [6, 4]); g.line(x0, (base + top) / 2, W - 10, (base + top) / 2, g.col('line'), 1, [3, 3]);
+      miniCurve(g, X => base - s * Math.cos(TAU * (X - x0) / T) ** 2, x0, W - 12, g.col('ball'));
+      miniCurve(g, X => base - s * Math.sin(TAU * (X - x0) / T) ** 2, x0, W - 12, g.col('acc'));
+      g.span(x0, top - 10, x0 + T / 2, top - 10, g.col('ink'), 'T/2');
+      const cur = x0 + ((t * 40) % (W - x0 - 14)); g.line(cur, base, cur, top, g.col('mut'), 1, [3, 3]);
+      g.text('Wt', W - 12, 40, g.col('ball'), 'right', 12); g.text('Wđ', W - 12, 58, g.col('acc'), 'right', 12);
+      return 'Wđ và Wt biến thiên tuần hoàn với chu kì T/2 quanh giá trị W/2.';
+    };
+    MINI['lo-xo-T'] = (g, t) => {
+      const { W, H } = g, heavy = Math.floor(t / 5) % 2 === 1, m = heavy ? 0.4 : 0.1, k = 40, T = TAU * Math.sqrt(m / k);
+      const A = Math.min(W * 0.22, 90), cx = W * 0.45, y = H / 2, x = A * Math.cos(TAU * t / T), r = heavy ? 20 : 12;
+      g.line(20, y - 30, 20, y + 30, g.col('ink'), 4); miniSpring(g, 20, cx + x - r, y, g.col('mut')); g.dot(cx + x, y, r, g.col('ball'));
+      g.text(`m = ${so1(m, 1)} kg`, cx + x, y + r + 14, g.col('ink'), 'center', 12);
+      g.text(`k = 40 N/m`, W - 12, 16, g.col('mut'), 'right', 12.5); g.text(`T = 2π√(m/k) = ${so1(T, 2)} s`, W - 12, H - 16, g.col('bad'), 'right', 13);
+      return heavy ? 'Khối lượng tăng 4 lần: chu kì tăng 2 lần, vật dao động chậm hơn.' : 'Vật nhẹ: chu kì nhỏ, dao động nhanh.';
+    };
+
+    // ---------- Bài 6: Tắt dần, cưỡng bức, cộng hưởng ----------
+    MINI['tat-dan'] = (g, t) => {
+      const { W, H } = g, x0 = 40, y0 = H / 2, A = H * 0.38, T = 46, b = 0.012, tt = (t * 60) % (W - x0 - 10);
+      miniGraph(g, x0, W - 6, y0, A + 6);
+      miniCurve(g, X => y0 - A * Math.exp(-b * (X - x0)), x0, W - 10, g.col('bad'), 1.5, [5, 4]);
+      miniCurve(g, X => y0 + A * Math.exp(-b * (X - x0)), x0, W - 10, g.col('bad'), 1.5, [5, 4]);
+      miniCurve(g, X => y0 - A * Math.exp(-b * (X - x0)) * Math.cos(TAU * (X - x0) / T), x0, x0 + tt, g.col('acc'));
+      return 'Lực cản làm biên độ (đường nét đứt) giảm dần; cơ năng chuyển dần thành nhiệt.';
+    };
+    MINI['cuong-buc'] = (g, t) => {
+      const { W, H } = g, x0 = 40, y0 = H / 2, A = H * 0.3, P = (W - 60) / 3.2, sh = t * 50;
+      miniGraph(g, x0, W - 6, y0, A + 14);
+      miniCurve(g, X => y0 - A * 0.55 * Math.cos(TAU * (X - x0 - sh) / P), x0, W - 10, g.col('ball'), 2, [6, 4]);
+      miniCurve(g, X => y0 - A * Math.cos(TAU * (X - x0 - sh) / P - 0.8), x0, W - 10, g.col('acc'), 2.5);
+      g.span(x0 + 20, 16, x0 + 20 + P, 16, g.col('ink'), 'cùng chu kì');
+      g.text('ngoại lực', W - 12, H - 30, g.col('ball'), 'right', 12); g.text('vật', W - 12, H - 14, g.col('acc'), 'right', 12);
+      return 'Khi ổn định, vật dao động với đúng tần số của ngoại lực f (không phải tần số riêng f₀).';
+    };
+    MINI['cong-huong'] = (g, t) => {
+      const { W, H } = g, x0 = 44, base = H - 26, top = 22, f0 = 1, f = 0.3 + 1.4 * (0.5 - 0.5 * Math.cos(t * 0.5));
+      const amp = ff => 1 / Math.sqrt((f0 * f0 - ff * ff) ** 2 + (0.18 * ff) ** 2);
+      const mx = amp(f0), X = ff => x0 + (ff - 0.3) / 1.4 * (W - x0 - 20), Y = a => base - a / mx * (base - top);
+      g.arrow(x0, base, W - 6, base, g.col('mut'), 1.2); g.arrow(x0, base, x0, top - 8, g.col('mut'), 1.2);
+      g.text('f', W - 10, base + 12, g.col('mut'), 'center', 12); g.text('A', x0 - 12, top, g.col('mut'), 'center', 12);
+      miniCurve(g, x => Y(amp(0.3 + (x - x0) / (W - x0 - 20) * 1.4)), x0, W - 20, g.col('acc'));
+      g.line(X(f0), base, X(f0), top, g.col('bad'), 1.5, [5, 4]); g.text('f₀', X(f0), base + 12, g.col('bad'), 'center', 12);
+      g.dot(X(f), Y(amp(f)), 7, g.col('ball'));
+      return Math.abs(f - f0) < 0.06 ? 'f = f₀: CỘNG HƯỞNG, biên độ lớn nhất.' : f < f0 ? 'f nhỏ hơn f₀: biên độ còn nhỏ; tăng f dần về f₀.' : 'f lớn hơn f₀: biên độ lại giảm.';
+    };
+    MINI['duy-tri'] = (g, t) => {
+      const { W, H } = g, L = H * 0.7, cx = W / 2, top = 16, T = 2, th = 0.45 * Math.cos(TAU * t / T);
+      g.line(cx - 40, top, cx + 40, top, g.col('ink'), 3);
+      const bx = cx + L * Math.sin(th), by = top + L * Math.cos(th);
+      g.line(cx, top, bx, by, g.col('mut'), 2); g.dot(bx, by, 13, g.col('ball'));
+      const kick = (t % T) < 0.18;
+      if (kick) g.text('+ năng lượng', bx, by - 26, g.col('ok'), 'center', 12.5);
+      g.text('biên độ không đổi', 12, H - 14, g.col('mut'), 'left', 12);
+      return 'Mỗi chu kì, dây cót hoặc pin bù đúng phần năng lượng mất đi: con lắc dao động mãi với tần số riêng.';
+    };
+    MINI['con-lac-don'] = (g, t) => {
+      const { W, H } = g, long = Math.floor(t / 6) % 2 === 1, l = long ? 1 : 0.25, T = TAU * Math.sqrt(l / (Math.PI ** 2)), top = 14;
+      const L = (H - 40) * (long ? 1 : 0.5), cx = W * 0.4, th = 0.35 * Math.cos(TAU * t / T);
+      g.line(cx - 40, top, cx + 40, top, g.col('ink'), 3);
+      const bx = cx + L * Math.sin(th), by = top + L * Math.cos(th);
+      g.line(cx, top, bx, by, g.col('mut'), 2); g.dot(bx, by, 11, g.col('ball'));
+      g.text(`ℓ = ${so1(l, 2)} m`, W * 0.78, H / 2 - 12, g.col('ink'), 'center', 13); g.text(`T = ${so1(T, 1)} s`, W * 0.78, H / 2 + 12, g.col('bad'), 'center', 13);
+      return long ? 'ℓ tăng 4 lần thì T tăng 2 lần (g = π² m/s²).' : 'T = 2π√(ℓ/g): T chỉ phụ thuộc ℓ và g, không phụ thuộc khối lượng.';
+    };
+    MINI['xe-go'] = (g, t) => {
+      const { W, H } = g, T0 = 1, Lg = 6, v = 3 + 3 * (0.5 - 0.5 * Math.cos(t * 0.35)) * 2, road = H - 24, sc = W / 22;
+      const off = (t * v * sc) % (Lg * sc);
+      g.line(0, road, W, road, g.col('mut'), 2);
+      for (let x = -off; x < W + 10; x += Lg * sc) { g.ctx.fillStyle = g.col('mut'); g.ctx.beginPath(); g.ctx.arc(x + Lg * sc, road, 6, Math.PI, 0); g.ctx.fill(); }
+      const cx = W * 0.4, amp = Math.min(0.7, 0.07 / Math.max(0.1, Math.abs(Lg / v - T0)));
+      g.ctx.fillStyle = g.col('acc'); g.ctx.fillRect(cx - 50, road - 52, 100, 36); g.dot(cx - 30, road - 12, 10, g.col('ink')); g.dot(cx + 30, road - 12, 10, g.col('ink'));
+      const th = amp * Math.sin(TAU * t / T0), bx = cx + 30 * Math.sin(th), by = road - 50 + 30 * Math.cos(th);
+      g.line(cx, road - 50, bx, by, g.col('card'), 2); g.dot(bx, by, 7, g.col('ball'));
+      g.text(`v = ${so1(v, 1)} m/s`, 12, 16, g.col('ink'), 'left'); g.text(`L/v = ${so1(Lg / v, 2)} s, T₀ = 1 s`, W - 12, 16, g.col('mut'), 'right', 12);
+      return Math.abs(Lg / v - T0) < 0.12 ? 'L/v ≈ T₀: cộng hưởng, lọ tinh dầu lắc mạnh nhất (v = L/T₀ = 6 m/s).' : 'Thời gian giữa hai lần va gờ khác chu kì riêng: lọ lắc ít.';
+    };
+
+    // ---------- Bài 8: Mô tả sóng ----------
+    // Sóng hình sin chạy sang phải: u(x, t) = A cos(ωt − 2πx/λ)
+    const miniWave = (g, y0, A, lam, ph, x1, x2, c, w = 2.5) => miniCurve(g, X => y0 - A * Math.cos(ph - TAU * (X - x1) / lam), x1, x2, c, w);
+    MINI['song-A'] = (g, t) => {
+      const { W, H } = g, y0 = H / 2 + 6, A = H * 0.28, lam = W / 3, ph = TAU * 0.5 * t;
+      g.line(10, y0, W - 10, y0, g.col('line'), 1, [4, 4]);
+      miniWave(g, y0, A, lam, ph, 10, W - 10, g.col('acc'));
+      const xc = 10 + ((ph / TAU) % 1) * lam + lam; // một đỉnh sóng
+      g.span(xc, y0, xc, y0 - A, g.col('bad')); g.text('A', xc + 14, y0 - A / 2, g.col('bad'));
+      g.dot(W * 0.2, y0 - A * Math.cos(ph - TAU * (W * 0.2 - 10) / lam), 7, g.col('ball'));
+      return 'Biên độ A là độ lệch lớn nhất khỏi vị trí cân bằng; chấm cam chỉ lên xuống, không chạy theo sóng.';
+    };
+    MINI['song-lambda'] = (g, t) => {
+      const { W, H } = g, y0 = H / 2 + 10, A = H * 0.24, lam = W / 2.6, T = 2.5, ph = TAU * t / T, tt = t % T;
+      g.line(10, y0, W - 10, y0, g.col('line'), 1, [4, 4]);
+      miniWave(g, y0, A, lam, ph, 10, W - 10, g.col('acc'));
+      const c0 = 10 + lam * 0.5, xc = c0 + lam * tt / T + lam * 0; // đỉnh đang theo dõi
+      const crest = 10 + ((ph / TAU) % 1) * lam;
+      g.span(crest, y0 - A - 16, crest + lam, y0 - A - 16, g.col('bad'), 'λ');
+      g.line(c0, y0 + A + 10, c0 + lam * tt / T, y0 + A + 10, g.col('ball'), 4);
+      g.text(`t = ${so1(tt, 1)} s / T = ${so1(T, 1)} s`, 12, H - 14, g.col('ink'), 'left', 12);
+      void xc;
+      return 'λ là khoảng cách giữa hai đỉnh sóng liên tiếp, cũng là quãng đường sóng đi được trong một chu kì: λ = vT.';
+    };
+    MINI['song-T-f'] = (g, t) => {
+      const { W, H } = g, y0 = H / 2, A = H * 0.24, mid = W / 2, f = 0.6, ph = TAU * f * t, l1 = W / 8, l2 = W / 4.5;
+      g.ctx.fillStyle = g.col('line'); g.ctx.globalAlpha = 0.35; g.ctx.fillRect(mid, 0, W - mid, H); g.ctx.globalAlpha = 1;
+      miniCurve(g, X => y0 - A * Math.cos(ph - TAU * (X - 10) / l1), 10, mid, g.col('acc'));
+      miniCurve(g, X => y0 - A * Math.cos(ph - TAU * (mid - 10) / l1 - TAU * (X - mid) / l2), mid, W - 10, g.col('acc'));
+      g.text('môi trường 1', mid / 2, 14, g.col('ink'), 'center', 12); g.text('môi trường 2', mid + (W - mid) / 2, 14, g.col('ink'), 'center', 12);
+      g.span(20, H - 16, 20 + l1, H - 16, g.col('bad'), 'λ₁'); g.span(mid + 12, H - 16, mid + 12 + l2, H - 16, g.col('bad'), 'λ₂');
+      return 'Qua mặt phân cách, tần số f giữ nguyên (bằng tần số nguồn); tốc độ và bước sóng thay đổi.';
+    };
+    MINI['song-v-I'] = (g, t) => {
+      const { W, H } = g, cx = 40, cy = H / 2, v = 50, lam = 34, maxR = W - 50;
+      for (let r = (t * v) % lam; r < maxR; r += lam) { g.ctx.globalAlpha = Math.min(1, 26 / Math.max(r, 26)) * 0.95; g.ctx.beginPath(); g.ctx.arc(cx, cy, r, -0.8, 0.8); g.ctx.strokeStyle = g.col('acc'); g.ctx.lineWidth = 3; g.ctx.stroke(); }
+      g.ctx.globalAlpha = 1; g.dot(cx, cy, 7, g.col('ball'));
+      [[W * 0.35, 'I'], [W * 0.7, 'I/4']].forEach(([x, s]) => { g.line(x, cy - 0.7 * (x - cx), x, cy + 0.7 * (x - cx), g.col('bad'), 1.5, [4, 4]); g.text(s, x, H - 12, g.col('bad'), 'center', 12.5); });
+      g.text('r', W * 0.35, cy + 14, g.col('mut'), 'center', 12); g.text('2r', W * 0.7, cy + 14, g.col('mut'), 'center', 12);
+      return 'Năng lượng trải ra trên diện tích ngày càng lớn: xa gấp đôi thì cường độ I = P/S còn một phần tư.';
+    };
+    MINI['song-ux'] = (g, t) => {
+      const { W, H } = g, y0 = H / 2 + 6, A = H * 0.28, lam = W / 2.2, ph = TAU * 0.35 * t;
+      g.line(10, y0, W - 10, y0, g.col('line'), 1, [4, 4]); g.arrow(W - 70, 16, W - 14, 16, g.col('ink'), 2); g.text('sóng truyền', W - 76, 16, g.col('ink'), 'right', 12);
+      miniWave(g, y0, A, lam, ph, 10, W - 10, g.col('acc'));
+      for (let k = 1; k < 8; k++) {
+        const x = 10 + k * (W - 20) / 8, u = A * Math.cos(ph - TAU * (x - 10) / lam), vel = -Math.sin(ph - TAU * (x - 10) / lam);
+        g.dot(x, y0 - u, 5, g.col('ball')); if (Math.abs(vel) > 0.2) g.arrow(x, y0 - u, x, y0 - u - vel * 22, g.col('bad'), 2);
+      }
+      return 'Sóng chạy sang phải: phần tử ở sườn phía trước đỉnh sóng đang đi lên, ở sườn phía sau đang đi xuống.';
+    };
+    MINI['song-lech-pha'] = (g, t) => {
+      const { W, H } = g, cases = [[1, 'd = λ: M và N dao động CÙNG pha.'], [0.5, 'd = λ/2: M và N dao động NGƯỢC pha.'], [0.25, 'd = λ/4: M và N dao động VUÔNG pha.']];
+      const [k, msg] = cases[Math.floor(t / 4) % 3], y0 = H / 2 + 4, A = H * 0.26, lam = W / 2.4, ph = TAU * 0.4 * t, xm = W * 0.2, xn = xm + k * lam;
+      g.line(10, y0, W - 10, y0, g.col('line'), 1, [4, 4]);
+      miniWave(g, y0, A, lam, ph, 10, W - 10, g.col('acc'), 2);
+      [[xm, 'M'], [xn, 'N']].forEach(([x, s]) => { const u = A * Math.cos(ph - TAU * (x - 10) / lam); g.dot(x, y0 - u, 8, g.col('ball')); g.text(s, x, y0 - u - 18, g.col('ink'), 'center', 12.5); });
+      g.span(xm, H - 14, xn, H - 14, g.col('bad'), 'd');
+      g.text(`Δφ = 2πd/λ = ${k === 1 ? '2π' : k === 0.5 ? 'π' : 'π/2'}`, W - 12, 16, g.col('ink'), 'right', 12.5);
+      return msg;
+    };
+    MINI['song-pt'] = (g, t) => {
+      const { W, H } = g, y0 = H / 2 + 6, A = H * 0.26, lam = W / 2.5, ph = TAU * 0.4 * t, xo = 20, xm = xo + 0.75 * lam;
+      g.line(10, y0, W - 10, y0, g.col('line'), 1, [4, 4]);
+      miniWave(g, y0, A, lam, ph, xo, W - 10, g.col('acc'), 2);
+      const uo = A * Math.cos(ph), um = A * Math.cos(ph - TAU * 0.75);
+      g.dot(xo, y0 - uo, 8, g.col('bad')); g.text('O', xo, y0 + A + 16, g.col('bad'), 'center', 12);
+      g.dot(xm, y0 - um, 8, g.col('ball')); g.text('M', xm, y0 + A + 16, g.col('ball'), 'center', 12);
+      g.span(xo, y0 + A + 30, xm, y0 + A + 30, g.col('mut'), 'd = 3λ/4');
+      g.text(`u_O = ${so1(uo / A, 2)}A   u_M = ${so1(um / A, 2)}A`, 12, 16, g.col('ink'), 'left', 12.5);
+      return 'M lặp lại dao động của O nhưng trễ pha 2πd/λ: u_M = A cos(ωt − 2πd/λ).';
+    };
+    MINI['song-dem-dinh'] = (g, t) => {
+      const { W, H } = g, y0 = H / 2 + 14, A = H * 0.22, lam = (W - 40) / 4.4, ph = TAU * 0.25 * t;
+      miniWave(g, y0, A, lam, ph, 10, W - 10, g.col('acc'));
+      const first = 10 + ((ph / TAU) % 1) * lam, crests = [];
+      for (let x = first; x < W - 10; x += lam) crests.push(x);
+      crests.forEach((x, i) => { g.dot(x, y0 - A, 6, g.col('ball')); g.text(String(i + 1), x, y0 - A - 16, g.col('ball'), 'center', 12.5); });
+      if (crests.length > 1) g.span(crests[0], y0 + A + 18, crests[crests.length - 1], y0 + A + 18, g.col('bad'), `${crests.length - 1}λ`);
+      return `Có ${crests.length} đỉnh sóng nhưng chỉ ${crests.length - 1} khoảng λ: n đỉnh liên tiếp cách nhau (n − 1)λ.`;
+    };
+
+    // ---------- Bài 9: Sóng ngang, sóng dọc ----------
+    MINI['song-ngang'] = (g, t) => {
+      const { W, H } = g, y0 = H / 2 + 6, A = H * 0.26, lam = W / 2.2, ph = TAU * 0.5 * t, n = 24;
+      for (let k = 0; k < n; k++) { const x = 16 + k * (W - 32) / (n - 1), u = A * Math.cos(ph - TAU * (x - 16) / lam); g.dot(x, y0 - u, k === 6 ? 7 : 4, k === 6 ? g.col('bad') : g.col('acc')); }
+      g.arrow(W - 80, 16, W - 14, 16, g.col('ink'), 2); g.text('truyền sóng', W - 86, 16, g.col('ink'), 'right', 12);
+      g.arrow(30, y0 + A + 4, 30, y0 - A - 4, g.col('bad'), 1.5); g.arrow(30, y0 - A - 4, 30, y0 + A + 4, g.col('bad'), 1.5);
+      return 'Phần tử (chấm đỏ) dao động lên xuống, vuông góc với phương truyền sóng: sóng ngang.';
+    };
+    MINI['song-doc'] = (g, t) => {
+      const { W, H } = g, y0 = H / 2, lam = W / 2.4, ph = TAU * 0.5 * t, n = 34, s = (W - 40) / (n - 1), A = s * 0.9;
+      for (let k = 0; k < n; k++) { const x0 = 20 + k * s, x = x0 + A * Math.cos(ph - TAU * x0 / lam); g.line(x, y0 - 30, x, y0 + 30, k === 10 ? g.col('bad') : g.col('acc'), k === 10 ? 3.5 : 2); }
+      g.arrow(W - 80, 16, W - 14, 16, g.col('ink'), 2); g.text('truyền sóng', W - 86, 16, g.col('ink'), 'right', 12);
+      g.text('nén', 20 + ((ph / TAU) % 1) * lam + lam * 0.5, y0 + 46, g.col('mut'), 'center', 12);
+      return 'Các vòng (vạch đỏ) dao động qua lại dọc theo phương truyền, tạo các vùng nén và dãn: sóng dọc.';
+    };
+    MINI['song-nang-luong'] = (g, t) => {
+      const { W, H } = g, y0 = H / 2 + 8, A = H * 0.24, lam = W / 2.6, ph = TAU * 0.5 * t, xp = W * 0.3;
+      miniWave(g, y0, A, lam, ph, 10, W - 10, g.col('acc'));
+      const u = A * Math.cos(ph - TAU * (xp - 10) / lam); g.dot(xp, y0 - u, 9, g.col('bad')); g.line(xp, y0 - A - 6, xp, y0 + A + 6, g.col('bad'), 1, [3, 3]);
+      const ex = 10 + ((t * 60) % (W - 20)); g.dot(ex, H - 14, 6, g.col('ball')); g.arrow(ex + 8, H - 14, ex + 30, H - 14, g.col('ball'), 2); g.text('năng lượng', 12, H - 30, g.col('ball'), 'left', 12);
+      return 'Phần tử đỏ chỉ dao động tại chỗ; thứ được truyền đi là năng lượng (chấm cam), không phải vật chất.';
+    };
+    MINI['song-am'] = (g, t) => {
+      const { W, H } = g, y0 = H / 2, lam = W / 3.2, ph = TAU * 0.7 * t;
+      g.ctx.fillStyle = g.col('ink'); g.ctx.fillRect(10, y0 - 22, 14, 44);
+      for (let i = 0; i < 260; i++) {
+        const rnd = n => { const s = Math.sin(n) * 43758.5453; return s - Math.floor(s); }; // vị trí ngẫu nhiên nhưng cố định
+        const x0 = 30 + rnd(i * 12.9898) * (W - 60), yy = 18 + rnd(i * 78.233) * (H - 50), x = x0 + 13 * Math.cos(ph - TAU * x0 / lam);
+        g.dot(x, yy, 2.2, g.col('acc'));
+      }
+      g.text('loa', 17, y0 + 34, g.col('mut'), 'center', 12);
+      g.text('rắn > lỏng > khí; chân không: không truyền', W - 10, H - 10, g.col('ink'), 'right', 11.5);
+      return 'Loa đẩy các phân tử khí lúc dồn lúc giãn: âm trong không khí là sóng dọc.';
+    };
+    MINI['dong-dat'] = (g, t) => {
+      const { W, H } = g, x0 = 26, xs = W - 40, y = H / 2, vP = 8, vS = 4.5, d = 360, T = 120, tt = (t * 10) % T, sc = (xs - x0) / d;
+      g.dot(x0, y, 8, g.col('bad')); g.text('tâm chấn', 6, y + 22, g.col('bad'), 'left', 12);
+      g.ctx.fillStyle = g.col('ink'); g.ctx.fillRect(xs - 6, y - 26, 12, 26); g.text('trạm', xs, y + 14, g.col('ink'), 'center', 12);
+      const p = Math.min(xs, x0 + vP * tt * sc), s = Math.min(xs, x0 + vS * tt * sc);
+      g.line(p, y - 40, p, y + 40, g.col('acc'), 3); g.text('P', p, y - 50, g.col('acc'), 'center', 12.5);
+      g.line(s, y - 40, s, y + 40, g.col('ball'), 3); g.text('S', s, y + 52, g.col('ball'), 'center', 12.5);
+      g.text(`t = ${Math.round(tt)} s`, 12, 16, g.col('ink'), 'left');
+      const tP = d / vP, tS = d / vS;
+      return tt < tP ? 'Sóng P (dọc) đi nhanh, sóng S (ngang) đi chậm hơn.' : tt < tS ? `Sóng P đã tới trạm sau ${Math.round(tP)} s, đang chờ sóng S...` : `Sóng S tới sau ${Math.round(tS)} s: Δt = ${Math.round(tS - tP)} s, suy ra d = 360 km.`;
+    };
+    MINI['dao-dong-ki'] = (g, t) => {
+      const { W, H } = g, cols = 10, rows = 6, cw = (W - 20) / cols, rh = (H - 20) / rows, x0 = 10, y0 = 10, ym = y0 + rh * 3;
+      for (let i = 0; i <= cols; i++) g.line(x0 + i * cw, y0, x0 + i * cw, y0 + rows * rh, g.col('line'), 1);
+      for (let j = 0; j <= rows; j++) g.line(x0, y0 + j * rh, x0 + cols * cw, y0 + j * rh, g.col('line'), 1);
+      const P = 4 * cw, sh = (t * 20) % P;
+      miniCurve(g, X => ym - rh * 2 * Math.sin(TAU * (X - x0 + sh) / P), x0, x0 + cols * cw, g.col('acc'));
+      const a = x0 + cw * 2; g.span(a, y0 + rh * 5.5, a + P, y0 + rh * 5.5, g.col('bad'), '4 ô');
+      g.text('TIME/DIV = 0,5 ms', W - 14, 18, g.col('ink'), 'right', 12);
+      return 'Một chu kì chiếm 4 ô, mỗi ô 0,5 ms: T = 2 ms, f = 1/T = 500 Hz.';
+    };
+
+    // ---------- Bài 11: Sóng điện từ ----------
+    MINI['emw-EB'] = (g, t) => {
+      const { W, H } = g, y0 = H / 2 + 6, A = H * 0.32, lam = W / 2.3, ph = TAU * 0.4 * t, sk = 0.45;
+      g.arrow(10, y0, W - 8, y0, g.col('mut'), 1.2); g.text('v', W - 12, y0 + 12, g.col('mut'), 'center', 12);
+      for (let x = 16; x < W - 16; x += 12) {
+        const c = Math.cos(ph - TAU * (x - 16) / lam);
+        g.line(x, y0, x, y0 - A * c, g.col('bad'), 1.6);
+        g.line(x, y0, x - A * 0.55 * c * sk, y0 + A * 0.55 * c * sk, g.col('acc'), 1.6);
+      }
+      g.text('E', 20, 16, g.col('bad'), 'left', 13); g.text('B', 44, 16, g.col('acc'), 'left', 13);
+      return 'E (đỏ) và B (xanh) dao động cùng pha, vuông góc với nhau và với phương truyền: sóng điện từ là sóng ngang.';
+    };
+    MINI['emw-thang'] = (g, t) => {
+      const { W, H } = g, bands = [['vô tuyến', '> 1 mm'], ['hồng ngoại', '0,76 μm – 1 mm'], ['nhìn thấy', '0,38 – 0,76 μm'], ['tử ngoại', '10 nm – 0,38 μm'], ['tia X', '10 pm – 10 nm'], ['gamma', '< 10 pm']];
+      const n = bands.length, bw = (W - 20) / n, y = 40, k = Math.floor(t / 2.5) % n;
+      bands.forEach(([s], i) => { g.ctx.globalAlpha = i === k ? 1 : 0.35; g.ctx.fillStyle = i === k ? g.col('acc') : g.col('line'); g.ctx.fillRect(10 + i * bw + 1, y, bw - 2, 30); g.ctx.globalAlpha = 1; g.text(s, 10 + i * bw + bw / 2, y + (i % 2 ? 60 : 44), g.col(i === k ? 'ink' : 'mut'), 'center', 11.5); });
+      g.arrow(14, y - 14, W - 14, y - 14, g.col('bad'), 1.5); g.text('λ giảm, f tăng →', W / 2, y - 26, g.col('bad'), 'center', 12);
+      const lam = (W - 20) / (2 + k * 1.4);
+      miniCurve(g, X => H - 40 - 18 * Math.sin(TAU * (X - 10) / lam - t * 3), 10, W - 10, g.col('ball'));
+      return `${bands[k][0]}: λ ${bands[k][1]}.`;
+    };
+    MINI['emw-nguon'] = (g, t) => {
+      const { W, H } = g, T = 300 + 2700 * (0.5 - 0.5 * Math.cos(t * 0.4)), cx = W * 0.25, cy = H / 2;
+      const glow = Math.min(1, T / 3000);
+      g.ctx.globalAlpha = 0.25 + 0.75 * glow; g.dot(cx, cy, 34, T > 1800 ? g.col('ball') : g.col('bad')); g.ctx.globalAlpha = 1;
+      g.text(`${Math.round(T - 273)} °C`, cx, cy + 52, g.col('ink'), 'center', 13);
+      const rows = [['hồng ngoại', true], ['ánh sáng nhìn thấy', T > 800], ['tử ngoại', T > 2273]];
+      rows.forEach(([s, on], i) => { const y = 40 + i * 52; g.dot(W * 0.52, y, 8, on ? g.col('ok') : g.col('line')); g.text(s, W * 0.52 + 16, y, g.col(on ? 'ink' : 'mut'), 'left', 13); });
+      return T > 2273 ? 'Vật rất nóng (trên khoảng 2000 °C) mới phát tia tử ngoại, như Mặt Trời, hồ quang điện.' : T > 800 ? 'Vật nóng đỏ: có thêm ánh sáng nhìn thấy, nhưng chưa có tia tử ngoại.' : 'Vật ấm như cơ thể người chỉ phát tia hồng ngoại.';
+    };
+    MINI['emw-radar'] = (g, t) => {
+      const { W, H } = g, x0 = 30, xt = W - 40, y = H / 2, T = 4, tt = t % T, go = tt < T / 2, p = go ? tt / (T / 2) : 1 - (tt - T / 2) / (T / 2);
+      g.ctx.fillStyle = g.col('ink'); g.ctx.fillRect(x0 - 10, y - 20, 20, 40); g.text('radar', x0, y + 32, g.col('mut'), 'center', 12);
+      g.dot(xt, y, 16, g.col('mut')); g.text('vật', xt, y + 30, g.col('mut'), 'center', 12);
+      const px = x0 + 14 + p * (xt - x0 - 32);
+      g.dot(px, y, 7, go ? g.col('acc') : g.col('ball')); g.arrow(px, y - 16, px + (go ? 26 : -26), y - 16, go ? g.col('acc') : g.col('ball'), 2);
+      g.span(x0, H - 16, xt, H - 16, g.col('bad'), 's');
+      g.text(`t = ${so1(tt, 1)} (đơn vị thời gian)`, 12, 16, g.col('ink'), 'left', 12);
+      return go ? 'Tín hiệu đi tới vật...' : 'Tín hiệu phản xạ quay về: tổng quãng đường là 2s, nên s = c·t/2.';
+    };
+    MINI['emw-moi-truong'] = (g, t) => {
+      const { W, H } = g, y0 = H / 2, A = H * 0.26, mid = W / 2, ph = TAU * 0.5 * t, l1 = W / 4, l2 = l1 / 1.5;
+      g.ctx.fillStyle = g.col('acc'); g.ctx.globalAlpha = 0.15; g.ctx.fillRect(mid, 0, W - mid, H); g.ctx.globalAlpha = 1;
+      miniCurve(g, X => y0 - A * Math.cos(ph - TAU * (X - 10) / l1), 10, mid, g.col('ball'));
+      miniCurve(g, X => y0 - A * Math.cos(ph - TAU * (mid - 10) / l1 - TAU * (X - mid) / l2), mid, W - 10, g.col('ball'));
+      g.text('chân không: v = c', mid / 2, 14, g.col('ink'), 'center', 12); g.text('thủy tinh: v = c/n', mid + (W - mid) / 2, 14, g.col('ink'), 'center', 12);
+      return 'Vào thủy tinh, tần số f không đổi nhưng tốc độ giảm nên bước sóng λ = v/f ngắn lại.';
+    };
+
+    // ---------- Bài 13: Sóng dừng ----------
+    MINI['phan-xa'] = (g, t) => {
+      const { W, H } = g, free = Math.floor(t / 5) % 2 === 1, y0 = H / 2, wall = W - 30, tt = t % 5, v = (wall - 20) / 2.2;
+      const pos = 20 + v * tt, s = pos <= wall ? pos : wall - (pos - wall), sign = pos <= wall ? 1 : (free ? 1 : -1);
+      g.line(10, y0, wall, y0, g.col('line'), 1.5);
+      if (free) { g.line(wall + 4, y0 - 50, wall + 4, y0 + 50, g.col('mut'), 2, [4, 4]); g.dot(wall, y0, 5, g.col('ink')); }
+      else { g.ctx.fillStyle = g.col('ink'); g.ctx.fillRect(wall, y0 - 50, 10, 100); }
+      miniCurve(g, X => y0 - sign * 40 * Math.exp(-(((X - s) / 22) ** 2)), 10, wall, g.col('acc'), 3);
+      g.text(free ? 'Đầu TỰ DO' : 'Đầu CỐ ĐỊNH', 12, 16, g.col('ink'), 'left');
+      return pos <= wall ? 'Xung sóng chạy tới đầu dây...' : free ? 'Đầu tự do: sóng phản xạ cùng pha, xung vẫn ở phía trên.' : 'Đầu cố định: sóng phản xạ ngược pha, xung bị lật xuống dưới.';
+    };
+    const miniStanding = (g, t, k, oneFree) => {
+      const { W, H } = g, x1 = 24, x2 = W - 24, y0 = H / 2 + 8, A = H * 0.3, L = x2 - x1;
+      const lam = oneFree ? 4 * L / (2 * k - 1) : 2 * L / k, c = Math.cos(TAU * 0.7 * t);
+      const shape = X => Math.sin(TAU * (X - x1) / lam);
+      g.ctx.fillStyle = g.col('ink'); g.ctx.fillRect(x1 - 8, y0 - 36, 8, 72); if (!oneFree) g.ctx.fillRect(x2, y0 - 36, 8, 72);
+      miniCurve(g, X => y0 - A * shape(X), x1, x2, g.col('line'), 1, [4, 4]); miniCurve(g, X => y0 + A * shape(X), x1, x2, g.col('line'), 1, [4, 4]);
+      miniCurve(g, X => y0 - A * shape(X) * c, x1, x2, g.col('acc'), 3);
+      let nodes = 0;
+      for (let n = 0; x1 + n * lam / 2 <= x2 + 1; n++) { g.dot(x1 + n * lam / 2, y0, 5, g.col('bad')); nodes++; }
+      return { nodes, lam };
+    };
+    MINI['dung-2-co-dinh'] = (g, t) => {
+      const k = Math.floor(t / 4) % 4 + 1, r = miniStanding(g, t, k, false);
+      g.text(`ℓ = ${k}·λ/2`, g.W - 12, 16, g.col('ink'), 'right');
+      return `${k} bó sóng: ${k} bụng và ${r.nodes} nút (chấm đỏ). Hai đầu cố định luôn là nút.`;
+    };
+    MINI['dung-1-tu-do'] = (g, t) => {
+      const k = Math.floor(t / 4) % 3 + 1, r = miniStanding(g, t, k, true);
+      g.text(`ℓ = ${2 * k - 1}·λ/4`, g.W - 12, 16, g.col('ink'), 'right');
+      return `Đầu trái cố định là nút, đầu phải tự do là bụng: ${k} nút và ${k} bụng.`;
+    };
+    MINI['dung-kc'] = (g, t) => {
+      const { W, H } = g, x1 = 24, x2 = W - 24, y0 = H / 2 + 4, A = H * 0.28, lam = (x2 - x1) / 1.5, c = Math.cos(TAU * 0.6 * t);
+      for (let n = 0; n < 3; n++) { g.ctx.fillStyle = n % 2 ? g.col('ball') : g.col('acc'); g.ctx.globalAlpha = 0.12; g.ctx.fillRect(x1 + n * lam / 2, 20, lam / 2, H - 40); g.ctx.globalAlpha = 1; }
+      miniCurve(g, X => y0 - A * Math.sin(TAU * (X - x1) / lam) * c, x1, x2, g.col('acc'), 3);
+      for (let n = 0; n <= 3; n++) g.dot(x1 + n * lam / 2, y0, 5, g.col('bad'));
+      g.span(x1, H - 14, x1 + lam / 2, H - 14, g.col('bad'), 'λ/2'); g.span(x1 + lam / 2, 14, x1 + 3 * lam / 4, 14, g.col('ink'), 'λ/4');
+      g.span(x1 + lam / 4 - 14, y0 - A, x1 + lam / 4 - 14, y0 + A, g.col('ball')); g.text('2A', x1 + lam / 4 - 30, y0, g.col('ball'), 'center', 12);
+      return 'Nút cách nút λ/2, nút cách bụng λ/4; bụng dao động với biên độ 2A. Hai bó cạnh nhau luôn ngược pha.';
+    };
+    MINI['dung-tan-so'] = (g, t) => {
+      const k = Math.floor(t / 3) % 4 + 1; miniStanding(g, t, k, false);
+      g.text(`f = ${k}·v/(2ℓ) = ${k}f₁`, g.W - 12, 16, g.col('ink'), 'right');
+      return `Tăng tần số lên ${k}f₁ thì dây có ${k} bó. Các tần số tạo sóng dừng cách đều nhau f₁ = v/(2ℓ).`;
+    };
+    MINI['dung-ong'] = (g, t) => {
+      const { W, H } = g, k = Math.floor(t / 5) % 2 ? 2 : 1, x1 = 40, x2 = W - 30, y0 = H / 2, h = H * 0.3, L = x2 - x1, lam = 4 * L / (2 * k - 1), c = Math.cos(TAU * 0.6 * t);
+      g.line(x1, y0 - h, x2, y0 - h, g.col('ink'), 3); g.line(x1, y0 + h, x2, y0 + h, g.col('ink'), 3); g.line(x1, y0 - h, x1, y0 + h, g.col('ink'), 6);
+      miniCurve(g, X => y0 - h * 0.85 * Math.sin(TAU * (X - x1) / lam) * c, x1, x2, g.col('acc'), 3);
+      miniCurve(g, X => y0 + h * 0.85 * Math.sin(TAU * (X - x1) / lam) * c, x1, x2, g.col('acc'), 3);
+      g.text('đáy kín: nút', x1 + 4, H - 12, g.col('bad'), 'left', 12); g.text('miệng hở: bụng', x2, H - 12, g.col('ball'), 'right', 12);
+      return k === 1 ? 'Âm cơ bản: ℓ = λ/4, f = v/(4ℓ).' : 'Họa âm bậc 3: ℓ = 3λ/4, f = 3v/(4ℓ). Ống một đầu kín chỉ có họa âm bậc lẻ.';
+    };
+
+    // =========================================================================
     // PHẦN BỔ SUNG CHO BÀI HỌC: kiến thức thêm, ví dụ giải mẫu, lỗi hay gặp, đơn vị, tự kiểm tra
     // Viết bằng String.raw nên công thức chỉ cần một dấu \ (không nhân đôi như trong các bài gốc)
     // =========================================================================
@@ -6260,6 +7061,129 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
       }
     };
 
+    // Motion cho các thẻ lý thuyết gốc của từng bài, theo đúng thứ tự thẻ trong bài
+    const BASE_MINI = {
+      '11-1': [
+        ['dd-tuan-hoan', LX`Quả cầu gắn lò xo chạy qua lại quanh vị trí cân bằng $O$ (vạch xanh). Góc phải đếm số lần chuyển động đã lặp lại.`],
+        ['dd-phuong-trinh', LX`Quả cầu dao động theo $x = 5\cos(\pi t + \pi/3)$ (cm). Số đỏ là li độ tính từ phương trình tại thời điểm đang xét.`],
+        ['dd-dai-luong', LX`Mũi tên xanh là biên độ $A$, mũi tên đỏ là chiều dài quỹ đạo $L = 2A$. Góc trên ghi pha $\Phi = \omega t + \varphi$ đang tăng.`],
+        ['dd-do-thi', LX`Bên trái là quả cầu lên xuống; bên phải, vị trí của nó được vẽ liên tục theo thời gian thành đồ thị $x(t)$.`]
+      ],
+      '11-2': [
+        ['dd-T-f', LX`Quả cầu dao động với $T = 1{,}6$ s. Góc trái là thời gian đã trôi qua, góc phải đếm số dao động toàn phần.`],
+        ['dd-pha', LX`Vectơ quay hợp với trục một góc bằng pha $\Phi$ (cung cam). Bên phải ghi li độ và chiều chuyển động tương ứng.`],
+        ['dd-lech-pha', LX`Hai vật cùng tần số: $x_1$ (xanh) và $x_2$ (cam). Hình lần lượt đổi qua cùng pha, vuông pha, ngược pha.`]
+      ],
+      '11-3': [
+        ['v-vec', LX`Mũi tên xanh là vectơ vận tốc $\vec v$: dài nhất khi qua $O$, bằng $0$ ở hai biên.`],
+        ['a-vec', LX`Mũi tên đỏ là vectơ gia tốc $\vec a$: luôn chỉ về $O$, dài nhất ở biên, bằng $0$ tại $O$.`],
+        ['he-thuc', LX`Trục ngang là $x$, trục đứng là $v$. Điểm đỏ $(x, v)$ luôn chạy trên một elip, đúng như hệ thức độc lập với thời gian.`]
+      ],
+      '11-5': [
+        ['w-cot', LX`Ba cột: động năng $W_đ$ (xanh), thế năng $W_t$ (cam), cơ năng $W$ (đỏ). Hai cột đầu đổi qua lại, cột $W$ không đổi.`],
+        ['w-parabol', LX`Năng lượng theo li độ: $W_t$ (cam), $W_đ$ (xanh), $W$ (nét đứt đỏ). Vạch đứng chỉ li độ hiện tại của vật.`]
+      ],
+      '11-6': [
+        ['tat-dan', LX`Đồ thị li độ theo thời gian; hai đường nét đứt đỏ là biên độ đang giảm dần.`],
+        ['cuong-buc', LX`Đường nét đứt cam là ngoại lực tuần hoàn, đường xanh là dao động của vật khi đã ổn định.`],
+        ['cong-huong', LX`Đường xanh là biên độ theo tần số ngoại lực $f$; chấm cam là tần số đang dùng, vạch đỏ là tần số riêng $f_0$.`]
+      ],
+      '11-8': [
+        ['song-A', LX`Sóng chạy sang phải trên sợi dây; mũi tên đỏ là biên độ $A$; chấm cam là một phần tử của dây.`],
+        ['song-lambda', LX`Mũi tên đỏ là một bước sóng $\lambda$. Vạch cam phía dưới là quãng đường sóng đã đi trong chu kì đang chạy.`],
+        ['song-T-f', LX`Sóng đi từ môi trường 1 sang môi trường 2 (nền xám). Số đỉnh sóng qua mỗi bên trong cùng thời gian là như nhau.`],
+        ['song-v-I', LX`Sóng lan ra từ nguồn (chấm cam), các gợn mờ dần khi ra xa. Hai vạch đỏ so sánh cường độ ở khoảng cách $r$ và $2r$.`]
+      ],
+      '11-9': [
+        ['song-ngang', LX`Các phần tử của dây (chấm xanh); chấm đỏ là một phần tử để theo dõi.`],
+        ['song-doc', LX`Các vòng của lò xo (vạch xanh); vạch đỏ là một vòng để theo dõi.`],
+        ['song-nang-luong', LX`Chấm đỏ là một phần tử của dây; chấm cam dưới cùng là năng lượng sóng đang truyền đi.`]
+      ],
+      '11-11': [
+        ['emw-EB', LX`Vạch đỏ là $\vec E$ (thẳng đứng), vạch xanh là $\vec B$ (nằm ngang, vẽ phối cảnh); sóng truyền theo trục $v$.`],
+        ['emw-thang', LX`Thang sóng điện từ theo bước sóng giảm dần; ô xanh là vùng đang xét, đường cam cho thấy bước sóng ngắn dần.`]
+      ],
+      '11-13': [
+        ['phan-xa', LX`Một xung sóng chạy tới đầu dây rồi phản xạ. Hình đổi giữa đầu cố định và đầu tự do sau mỗi 5 giây.`],
+        ['dung-2-co-dinh', LX`Dây hai đầu cố định, số bó tăng dần từ 1 đến 4. Nét đứt là đường bao, chấm đỏ là nút sóng.`],
+        ['dung-1-tu-do', LX`Dây có đầu trái cố định, đầu phải tự do; số nút tăng dần từ 1 đến 3.`]
+      ]
+    };
+
+    // Chèn motion vào cuối mỗi thẻ lý thuyết gốc (thẻ có viền và p-5), theo thứ tự trong BASE_MINI
+    function withMinis(html, id) {
+      const list = BASE_MINI[id];
+      if (!list) return html;
+      const key = 'border-slate-200 dark:border-slate-700 p-5 shadow-sm', at = [];
+      let from = 0;
+      for (const m of list) {
+        const k = html.indexOf(key, from);
+        if (k < 0) break;
+        const re = /<div\b|<\/div>/g;
+        re.lastIndex = html.lastIndexOf('<div', k);
+        let depth = 0, hit;
+        while ((hit = re.exec(html))) { depth += hit[0] === '</div>' ? -1 : 1; if (depth === 0) break; }
+        if (!hit) break;
+        at.push([hit.index, m]);
+        from = hit.index;
+      }
+      for (let j = at.length - 1; j >= 0; j--) html = html.slice(0, at[j][0]) + miniMotion(...at[j][1]) + html.slice(at[j][0]);
+      return html;
+    }
+
+    // Motion cho từng thẻ "Kiến thức bổ sung", theo đúng thứ tự thẻ trong LESSON_EXTRA
+    const EXTRA_MINI = {
+      '11-1': [
+        ['dd-tim-phi', LX`Vectơ quay ở thời điểm $t = 0$ hợp với trục góc $\varphi$; chấm cam là vị trí ban đầu $x_0$, mũi tên đỏ là chiều chuyển động. Hình lần lượt đổi qua 5 trường hợp.`],
+        ['dd-tron-deu', LX`Điểm $M$ (xanh) quay đều; hình chiếu $P$ (cam) của nó trên trục $x$ dao động điều hòa. Cung cam là góc đã quét $\Delta\alpha = \omega t$.`]
+      ],
+      '11-2': [
+        ['dd-doc-do-thi', LX`Đồ thị $x(t)$: mũi tên đỏ là một chu kì $T$, vạch cam là biên độ $A$, chấm đỏ là li độ lúc $t = 0$.`],
+        ['dd-thoi-gian', LX`Vật đi từ $O$ ra biên dương. Mũi tên ghi thời gian đi từng đoạn: $O \to A/2$ mất $T/12$, $A/2 \to A$ mất $T/6$, cả đoạn mất $T/4$.`]
+      ],
+      '11-3': [
+        ['xva-dothi', LX`Ba đồ thị $x$ (xanh), $v$ (cam), $a$ (đỏ) trên cùng trục thời gian; vạch đứng đánh dấu cùng một thời điểm.`],
+        ['nhanh-cham', LX`Mũi tên xanh là $\vec v$, mũi tên đỏ là $\vec a$. Góc phải cho biết vật đang nhanh dần hay chậm dần.`]
+      ],
+      '11-5': [
+        ['w-bang-nhau', LX`Hai vạch xanh là vị trí $x = \pm A/\sqrt2$. Quả cầu đổi sang màu đỏ khi đi qua đó, lúc $W_đ = W_t$.`],
+        ['w-theo-t', LX`Đồ thị $W_t$ (cam) và $W_đ$ (xanh) theo thời gian; mũi tên chỉ một chu kì $T/2$ của năng lượng.`],
+        ['lo-xo-T', LX`Con lắc lò xo $k = 40$ N/m; khối lượng đổi giữa $0{,}1$ kg và $0{,}4$ kg sau mỗi 5 giây.`]
+      ],
+      '11-6': [
+        ['duy-tri', LX`Quả lắc đồng hồ: mỗi chu kì được bù năng lượng (chữ xanh lá) nên biên độ không đổi.`],
+        ['con-lac-don', LX`Con lắc đơn với $g = \pi^2$ m/s²; chiều dài dây đổi giữa $0{,}25$ m và $1$ m sau mỗi 6 giây.`],
+        ['xe-go', LX`Xe chạy qua các gờ cách nhau $L = 6$ m, chở lọ tinh dầu có $T_0 = 1$ s. Tốc độ xe tăng giảm dần; để ý lúc lọ lắc mạnh nhất.`]
+      ],
+      '11-8': [
+        ['song-ux', LX`Đồ thị $u$ – $x$ của sợi dây; mũi tên đỏ trên mỗi phần tử là chiều nó đang chuyển động.`],
+        ['song-lech-pha', LX`Hai phần tử $M$, $N$ cách nhau $d$; hình lần lượt đổi $d = \lambda$, $\lambda/2$, $\lambda/4$.`],
+        ['song-pt', LX`Nguồn $O$ (đỏ) và điểm $M$ (cam) cách $O$ một đoạn $3\lambda/4$. Góc trên ghi li độ của hai điểm.`],
+        ['song-dem-dinh', LX`Các đỉnh sóng được đánh số; mũi tên đỏ là khoảng cách từ đỉnh đầu đến đỉnh cuối.`]
+      ],
+      '11-9': [
+        ['song-am', LX`Các chấm xanh là phân tử khí trước loa, lúc dồn lại (nén) lúc giãn ra (dãn).`],
+        ['dong-dat', LX`Vạch xanh là mặt sóng P, vạch cam là mặt sóng S, cùng xuất phát từ tâm chấn cách trạm $360$ km; $v_P = 8$ km/s, $v_S = 4{,}5$ km/s.`],
+        ['dao-dong-ki', LX`Màn hình dao động kí có lưới ô vuông; mũi tên đỏ đánh dấu một chu kì của tín hiệu âm.`]
+      ],
+      '11-11': [
+        ['emw-nguon', LX`Một vật được nung nóng dần; bên phải là các loại bức xạ nó phát ra (chấm xanh lá là có phát).`],
+        ['emw-radar', LX`Xung tín hiệu (xanh) đi từ radar tới vật rồi phản xạ quay về (cam); $s$ là khoảng cách một chiều.`],
+        ['emw-moi-truong', LX`Sóng đi từ chân không vào thủy tinh (nền xanh): cùng tần số, bước sóng ngắn lại.`]
+      ],
+      '11-13': [
+        ['dung-kc', LX`Sóng dừng với các bó tô màu xen kẽ; mũi tên ghi khoảng cách $\lambda/2$, $\lambda/4$ và biên độ bụng $2A$.`],
+        ['dung-tan-so', LX`Tần số tăng dần $f_1$, $2f_1$, $3f_1$, $4f_1$: mỗi bậc thêm một bó sóng.`],
+        ['dung-ong', LX`Cột khí trong ống một đầu kín; đường xanh là biên độ dao động của không khí. Hình đổi giữa âm cơ bản và họa âm bậc 3.`]
+      ],
+      '11-12': [
+        ['gt-nguoc-pha', LX`Hình đổi qua lại giữa hai nguồn cùng pha và ngược pha sau mỗi 5 giây. Vùng màu đậm dao động mạnh, vùng nhạt gần như đứng yên.`],
+        ['gt-dem', LX`Đường xanh là dạng dao động của các điểm trên $S_1S_2$ (lấy $S_1S_2 = \tfrac{10}{3}\lambda$). Chấm đỏ là các cực đại, ghi giá trị $k$.`],
+        ['young-van', LX`Hình lần lượt chỉ vân sáng bậc 2, vân tối thứ 3, khoảng cách giữa chúng khi ở hai bên và khi ở cùng một bên vân trung tâm $O$.`],
+        ['sai-so', LX`Ba thanh màu là sai số tỉ đối của $a$, $D$, $i$ trong ví dụ 2; thanh cuối là tổng của chúng, cho ra $\Delta\lambda$.`]
+      ]
+    };
+
     function lessonExtra(id) {
       const x = LESSON_EXTRA[id];
       if (!x) return '';
@@ -6267,10 +7191,11 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
       const body = 'text-sm text-slate-600 dark:text-slate-300 leading-relaxed';
       const head = 'font-bold text-blue-700 dark:text-sky-400 text-base mb-2';
       const reveal = (label, html) => `<details class="mt-1.5"><summary class="text-blue-700 dark:text-sky-400 font-semibold">${label}</summary><div class="mt-1.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/60">${html}</div></details>`;
+      const minis = EXTRA_MINI[id] || [];
       return `
         <h2 class="font-bold text-lg text-slate-800 dark:text-slate-100 mt-2">Kiến thức bổ sung</h2>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          ${x.more.map(([t, h]) => `<div class="${card}"><h3 class="${head}">${t}</h3><div class="${body}">${h}</div></div>`).join('')}
+          ${x.more.map(([t, h], i) => `<div class="${card}"><h3 class="${head}">${t}</h3><div class="${body}">${h}</div>${minis[i] ? miniMotion(...minis[i]) : ''}</div>`).join('')}
         </div>
 
         <div class="${card}">
@@ -6305,16 +7230,16 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
     function renderLessonBody(lessonId, grade) {
       const added = allLessons().find(ls => ls.id === lessonId && ls.file);
       if (added) return lessonFrame(`data-lesson="${added.id}"`, added.title);
-      if (lessonId === '11-1') return renderLesson1Content() + lessonExtra('11-1');
-      if (lessonId === '11-2') return renderLesson2Content() + lessonExtra('11-2');
-      if (lessonId === '11-3') return renderLesson3Content() + lessonExtra('11-3');
-      if (lessonId === '11-5') return renderLesson5Content() + lessonExtra('11-5');
-      if (lessonId === '11-6') return renderLesson6Content() + lessonExtra('11-6');
-      if (lessonId === '11-8') return renderLesson8Content() + lessonExtra('11-8');
-      if (lessonId === '11-9') return renderLesson9Content() + lessonExtra('11-9');
-      if (lessonId === '11-11') return renderLesson11Content() + lessonExtra('11-11');
-      if (lessonId === '11-12') return renderLesson12Content() + lessonExtra('11-12');
-      if (lessonId === '11-13') return renderLesson13Content() + lessonExtra('11-13');
+      if (lessonId === '11-1') return withMinis(renderLesson1Content(), '11-1') + lessonExtra('11-1');
+      if (lessonId === '11-2') return withMinis(renderLesson2Content(), '11-2') + lessonExtra('11-2');
+      if (lessonId === '11-3') return withMinis(renderLesson3Content(), '11-3') + lessonExtra('11-3');
+      if (lessonId === '11-5') return withMinis(renderLesson5Content(), '11-5') + lessonExtra('11-5');
+      if (lessonId === '11-6') return withMinis(renderLesson6Content(), '11-6') + lessonExtra('11-6');
+      if (lessonId === '11-8') return withMinis(renderLesson8Content(), '11-8') + lessonExtra('11-8');
+      if (lessonId === '11-9') return withMinis(renderLesson9Content(), '11-9') + lessonExtra('11-9');
+      if (lessonId === '11-11') return withMinis(renderLesson11Content(), '11-11') + lessonExtra('11-11');
+      if (lessonId === '11-12') return withMinis(renderLesson12Content(), '11-12') + lessonExtra('11-12');
+      if (lessonId === '11-13') return withMinis(renderLesson13Content(), '11-13') + lessonExtra('11-13');
       return renderPlaceholderLesson(grade);
     }
 
