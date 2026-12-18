@@ -33,6 +33,9 @@
   .loi { border-color: var(--red); } .loi h2 { color: var(--red); }
   .don-vi { border-color: var(--blue); } .don-vi h2 { color: var(--blue); }
   .hoi li + li { margin-top: 10px; }
+  .hinh-nho { display: block; width: 100%; height: 220px; margin-top: 14px; border-radius: 12px; background: var(--soft); }
+  .mo-ta-nho { min-height: 1.6em; margin: 10px 0 2px; font-weight: 500; }
+  .chu-thich { margin: 0; font-size: 14px; color: var(--mut); }
 </style>
 <script>
   // Nhận nền sáng/tối từ web, báo lại chiều cao để web không hiện thanh cuộn thừa
@@ -73,6 +76,26 @@
     ctx.lineTo(bx - s / 2 * Math.sin(a), by + s / 2 * Math.cos(a)); ctx.lineTo(bx + s / 2 * Math.sin(a), by - s / 2 * Math.cos(a)); ctx.fill();
   }
   function cham(ctx, x, y, r, mau) { ctx.fillStyle = mau; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
+  // Hình chuyển động nhỏ cho từng mục: hinhNho['tên'] = (ctx, W, H, t) => câu mô tả điều đang xảy ra.
+  // Chỉ vẽ hình đang hiện trên màn hình; đứng yên nếu máy bật giảm chuyển động.
+  const hinhNho = {};
+  function chayHinhNho() {
+    const ds = [...document.querySelectorAll('canvas[data-hinh]')], dangHien = new Set(ds);
+    const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting ? dangHien.add(e.target) : dangHien.delete(e.target)));
+    ds.forEach(c => io.observe(c));
+    const dungYen = matchMedia('(prefers-reduced-motion: reduce)').matches, t0 = performance.now();
+    (function khung(luc) {
+      const t = dungYen ? 3 : (luc - t0) / 1000;
+      dangHien.forEach(c => {
+        const ve = hinhNho[c.dataset.hinh];
+        if (!ve || !c.clientWidth) return;
+        const [ctx, W, H] = khungVe(c), cau = ve(ctx, W, H, t), o = c.nextElementSibling;
+        if (o && o.hasAttribute('data-live') && cau && o.textContent !== cau) o.textContent = cau;
+      });
+      if (!dungYen) requestAnimationFrame(khung);
+    })(t0);
+  }
+  addEventListener('load', chayHinhNho);
 </script>
 <!-- HẾT PHẦN CHUNG -->
 </head>
@@ -102,12 +125,18 @@
 <section class="card">
   <h2>1. Hai loại điện tích</h2>
   <p>Các điện tích <strong>cùng dấu thì đẩy nhau</strong>, <strong>trái dấu thì hút nhau</strong>.</p>
+  <canvas class="hinh-nho" data-hinh="hai-loai" role="img" aria-label="Hai điện tích cùng dấu đẩy nhau, trái dấu hút nhau"></canvas>
+  <p class="mo-ta-nho" data-live></p>
+  <p class="chu-thich">Hình lần lượt đổi qua ba cặp: hai điện tích dương, hai điện tích âm, một dương một âm. Mũi tên cam là lực mỗi điện tích chịu.</p>
 </section>
 
 <section class="card">
   <h2>2. Định luật Coulomb</h2>
   <p>Lực tương tác giữa hai điện tích điểm đặt trong chân không có phương trùng với đường thẳng nối hai điện tích, có độ lớn tỉ lệ thuận với tích độ lớn hai điện tích và tỉ lệ nghịch với bình phương khoảng cách giữa chúng:</p>
   $$F = k\frac{|q_1 q_2|}{r^2} \qquad \text{với } k = \frac{1}{4\pi\varepsilon_0} \approx 9\cdot10^9\ \mathrm{N\,m^2/C^2}$$
+  <canvas class="hinh-nho" data-hinh="coulomb" role="img" aria-label="Lực Coulomb giảm khi khoảng cách tăng"></canvas>
+  <p class="mo-ta-nho" data-live></p>
+  <p class="chu-thich">Khoảng cách $r$ thay đổi qua lại giữa $r_0$ và $2r_0$; độ dài mũi tên tỉ lệ với độ lớn lực $F$.</p>
 </section>
 
 <section class="card">
@@ -115,18 +144,27 @@
   <p>Đặt hai điện tích trong một chất cách điện (điện môi) có hằng số điện môi $\varepsilon$ thì lực giảm đi $\varepsilon$ lần:</p>
   $$F = k\frac{|q_1 q_2|}{\varepsilon r^2}$$
   <p>Chân không có $\varepsilon = 1$, không khí có $\varepsilon \approx 1$.</p>
+  <canvas class="hinh-nho" data-hinh="dien-moi" role="img" aria-label="Lực giảm epsilon lần trong điện môi"></canvas>
+  <p class="mo-ta-nho" data-live></p>
+  <p class="chu-thich">Hình đổi giữa chân không ($\varepsilon = 1$) và dầu ($\varepsilon = 2$), giữ nguyên $q_1$, $q_2$, $r$.</p>
 </section>
 
 <section class="card">
   <h2>4. Tổng hợp lực điện</h2>
   <p>Một điện tích chịu lực của nhiều điện tích khác thì lực tổng hợp là tổng các vectơ: $\vec F = \vec F_1 + \vec F_2 + \dots$</p>
   <ul><li>Hai lực cùng chiều: $F = F_1 + F_2$.</li><li>Hai lực ngược chiều: $F = |F_1 - F_2|$.</li><li>Hai lực vuông góc: $F = \sqrt{F_1^2 + F_2^2}$.</li></ul>
+  <canvas class="hinh-nho" data-hinh="tong-hop" role="img" aria-label="Cộng hai lực điện theo quy tắc hình bình hành"></canvas>
+  <p class="mo-ta-nho" data-live></p>
+  <p class="chu-thich">Mũi tên xanh là $\vec F_1$, mũi tên cam là $\vec F_2$, mũi tên đỏ là lực tổng hợp $\vec F$. Hình đổi qua ba trường hợp.</p>
 </section>
 
 <section class="card">
   <h2>5. Điện tích nguyên tố. Hai quả cầu tiếp xúc</h2>
   <p>Điện tích nhỏ nhất là $e = 1{,}6\cdot10^{-19}$ C: electron mang $-e$, proton mang $+e$. Mọi điện tích đều bằng $q = n\,e$.</p>
   <p>Hai quả cầu nhỏ giống hệt nhau cho chạm nhau rồi tách ra thì điện tích chia đều: mỗi quả mang $\dfrac{q_1 + q_2}{2}$.</p>
+  <canvas class="hinh-nho" data-hinh="tiep-xuc" role="img" aria-label="Hai quả cầu chạm nhau rồi chia đều điện tích"></canvas>
+  <p class="mo-ta-nho" data-live></p>
+  <p class="chu-thich">Hai quả cầu giống nhau mang $6\ \mu$C và $-2\ \mu$C chạm nhau, rồi tách ra, mỗi quả mang $2\ \mu$C.</p>
 </section>
 
 <section class="card">
@@ -224,6 +262,61 @@
     requestAnimationFrame(ve);
   }
   ve();
+</script>
+<script>
+  // ---------- Hình nhỏ cho từng mục ----------
+  const dienTich = (ctx, x, y, q, r = 18) => {
+    cham(ctx, x, y, r, q > 0 ? color('red') : q < 0 ? color('blue') : color('mut'));
+    ctx.fillStyle = color('card'); ctx.font = `600 ${Math.round(r * 1.1)}px Lexend, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(q > 0 ? '+' : q < 0 ? '−' : '0', x, y + 1);
+  };
+  hinhNho['hai-loai'] = (ctx, W, H, t) => {
+    const cap = [[1, 1], [-1, -1], [1, -1]][Math.floor(t / 4) % 3], dau = cap[0] * cap[1] > 0, y = H / 2;
+    const r = W * (dau ? 0.3 : 0.4) + Math.sin(t * 2) * 6, x1 = W / 2 - r / 2, x2 = W / 2 + r / 2, d = dau ? -1 : 1, L = Math.min(50, r / 2 - 8);
+    muiTen(ctx, x1, y - 36, x1 + d * L, y - 36, color('orange'), 4); muiTen(ctx, x2, y - 36, x2 - d * L, y - 36, color('orange'), 4);
+    dienTich(ctx, x1, y + 6, cap[0]); dienTich(ctx, x2, y + 6, cap[1]);
+    chu(ctx, dau ? 'ĐẨY NHAU' : 'HÚT NHAU', W / 2, H - 22, color('ink'), 'center', 15);
+    return dau ? 'Hai điện tích cùng dấu: hai lực hướng ra xa nhau, chúng đẩy nhau.' : 'Hai điện tích trái dấu: hai lực hướng vào nhau, chúng hút nhau.';
+  };
+  hinhNho['coulomb'] = (ctx, W, H, t) => {
+    const k = 1.5 - 0.5 * Math.cos(t * 0.8), r0 = W * 0.22, r = r0 * k, y = H / 2 + 6, x1 = W / 2 - r / 2, x2 = W / 2 + r / 2, dai = 70 / (k * k);
+    muiTen(ctx, x1, y - 40, x1 + dai, y - 40, color('orange'), 4); muiTen(ctx, x2, y - 40, x2 - dai, y - 40, color('orange'), 4);
+    dienTich(ctx, x1, y, 1); dienTich(ctx, x2, y, -1);
+    duong(ctx, x1, y + 34, x2, y + 34, color('mut'), 1.5); chu(ctx, 'r = ' + so(k, 2) + ' r₀', W / 2, y + 50, color('mut'), 'center', 13);
+    chu(ctx, 'F = ' + so(1 / (k * k), 2) + ' F₀', 12, 18, color('ink'), 'left', 14);
+    return 'Lúc này r = ' + so(k, 2) + ' r₀ nên F = F₀/' + so(k * k, 2) + ' = ' + so(1 / (k * k), 2) + ' F₀: F tỉ lệ nghịch với r².';
+  };
+  hinhNho['dien-moi'] = (ctx, W, H, t) => {
+    const dau = Math.floor(t / 4) % 2 === 1, eps = dau ? 2 : 1, y = H / 2, x1 = W * 0.32, x2 = W * 0.68, dai = 80 / eps;
+    if (dau) { ctx.fillStyle = color('orange'); ctx.globalAlpha = 0.12; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
+    muiTen(ctx, x1, y - 40, x1 + dai, y - 40, color('orange'), 4); muiTen(ctx, x2, y - 40, x2 - dai, y - 40, color('orange'), 4);
+    dienTich(ctx, x1, y, 1); dienTich(ctx, x2, y, -1);
+    chu(ctx, dau ? 'trong dầu, ε = 2' : 'trong chân không, ε = 1', 12, 18, color('ink'), 'left', 14);
+    chu(ctx, 'F = k|q₁q₂|/(εr²)', W - 12, H - 20, color('mut'), 'right', 13);
+    return dau ? 'Trong dầu (ε = 2), lực chỉ còn một nửa so với trong chân không.' : 'Trong chân không, lực có độ lớn F = k|q₁q₂|/r².';
+  };
+  hinhNho['tong-hop'] = (ctx, W, H, t) => {
+    const cases = [[[60, 0], [40, 0], 'Cùng chiều: F = F₁ + F₂.'], [[70, 0], [-40, 0], 'Ngược chiều: F = |F₁ − F₂|.'], [[60, 0], [0, -45], 'Vuông góc: F = √(F₁² + F₂²).']];
+    const [a, b, cau] = cases[Math.floor(t / 4) % 3], x = W * 0.4, y = H * 0.62, s = 1 + 0.04 * Math.sin(t * 3);
+    if (a[0] && b[1]) { duong(ctx, x + a[0], y, x + a[0], y + b[1], color('line'), 1.5, [4, 4]); duong(ctx, x, y + b[1], x + a[0], y + b[1], color('line'), 1.5, [4, 4]); }
+    muiTen(ctx, x, y, x + a[0] * s, y + a[1] * s, color('teal'), 4); muiTen(ctx, x, y + (b[1] ? 0 : 14), x + b[0] * s, y + b[1] * s + (b[1] ? 0 : 14), color('orange'), 4);
+    muiTen(ctx, x, y - (b[1] ? 0 : 22), x + (a[0] + b[0]) * s, y + (a[1] + b[1]) * s - (b[1] ? 0 : 22), color('red'), 5);
+    dienTich(ctx, x, y, 1, 11);
+    chu(ctx, 'F₁', x + a[0] + 14, y + 6, color('teal'), 'left', 13); chu(ctx, 'F₂', x + b[0] + (b[1] ? -14 : 14), y + b[1] + (b[1] ? -8 : 22), color('orange'), b[1] ? 'right' : 'left', 13); chu(ctx, 'F', x + a[0] + b[0] + 12, y + a[1] + b[1] - 24, color('red'), 'left', 13);
+    return cau;
+  };
+  hinhNho['tiep-xuc'] = (ctx, W, H, t) => {
+    const p = (t % 9) / 9, y = H / 2 + 6, gan = W * 0.08, xa = W * 0.3;
+    let d, q1, q2, cau;
+    if (p < 0.35) { d = xa - (xa - gan) * (p / 0.35); q1 = 6; q2 = -2; cau = 'Trước khi chạm: 6 μC và −2 μC, hai quả hút nhau.'; }
+    else if (p < 0.5) { d = gan; q1 = q2 = 2; cau = 'Chạm nhau: điện tích chia đều, mỗi quả (6 + (−2))/2 = 2 μC.'; }
+    else { d = gan + (xa - gan) * Math.min(1, (p - 0.5) / 0.3); q1 = q2 = 2; cau = 'Tách ra: hai quả cùng mang 2 μC nên đẩy nhau.'; }
+    const x1 = W / 2 - d, x2 = W / 2 + d, hut = q1 * q2 < 0;
+    if (p < 0.35 || p >= 0.55) { const c = hut ? 1 : -1, L = hut ? Math.min(40, d - 8) : 40; muiTen(ctx, x1, y - 42, x1 + c * L, y - 42, color('orange'), 4); muiTen(ctx, x2, y - 42, x2 - c * L, y - 42, color('orange'), 4); }
+    dienTich(ctx, x1, y, q1, 22); dienTich(ctx, x2, y, q2, 22);
+    chu(ctx, (q1 > 0 ? '+' : '') + q1 + ' μC', x1, y + 40, color('ink'), 'center', 13); chu(ctx, (q2 > 0 ? '+' : '−') + Math.abs(q2) + ' μC', x2, y + 40, color('ink'), 'center', 13);
+    return cau;
+  };
 </script>
 </body>
 </html>

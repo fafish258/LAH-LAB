@@ -33,6 +33,9 @@
   .loi { border-color: var(--red); } .loi h2 { color: var(--red); }
   .don-vi { border-color: var(--blue); } .don-vi h2 { color: var(--blue); }
   .hoi li + li { margin-top: 10px; }
+  .hinh-nho { display: block; width: 100%; height: 220px; margin-top: 14px; border-radius: 12px; background: var(--soft); }
+  .mo-ta-nho { min-height: 1.6em; margin: 10px 0 2px; font-weight: 500; }
+  .chu-thich { margin: 0; font-size: 14px; color: var(--mut); }
 </style>
 <script>
   // Nhận nền sáng/tối từ web, báo lại chiều cao để web không hiện thanh cuộn thừa
@@ -73,6 +76,26 @@
     ctx.lineTo(bx - s / 2 * Math.sin(a), by + s / 2 * Math.cos(a)); ctx.lineTo(bx + s / 2 * Math.sin(a), by - s / 2 * Math.cos(a)); ctx.fill();
   }
   function cham(ctx, x, y, r, mau) { ctx.fillStyle = mau; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
+  // Hình chuyển động nhỏ cho từng mục: hinhNho['tên'] = (ctx, W, H, t) => câu mô tả điều đang xảy ra.
+  // Chỉ vẽ hình đang hiện trên màn hình; đứng yên nếu máy bật giảm chuyển động.
+  const hinhNho = {};
+  function chayHinhNho() {
+    const ds = [...document.querySelectorAll('canvas[data-hinh]')], dangHien = new Set(ds);
+    const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting ? dangHien.add(e.target) : dangHien.delete(e.target)));
+    ds.forEach(c => io.observe(c));
+    const dungYen = matchMedia('(prefers-reduced-motion: reduce)').matches, t0 = performance.now();
+    (function khung(luc) {
+      const t = dungYen ? 3 : (luc - t0) / 1000;
+      dangHien.forEach(c => {
+        const ve = hinhNho[c.dataset.hinh];
+        if (!ve || !c.clientWidth) return;
+        const [ctx, W, H] = khungVe(c), cau = ve(ctx, W, H, t), o = c.nextElementSibling;
+        if (o && o.hasAttribute('data-live') && cau && o.textContent !== cau) o.textContent = cau;
+      });
+      if (!dungYen) requestAnimationFrame(khung);
+    })(t0);
+  }
+  addEventListener('load', chayHinhNho);
 </script>
 <!-- HẾT PHẦN CHUNG -->
 </head>
@@ -106,6 +129,9 @@
 <section class="card">
   <h2>1. Sự rơi trong không khí</h2>
   <p>Trong không khí, các vật rơi nhanh chậm khác nhau là do <strong>lực cản của không khí</strong>, không phải do vật nặng hay nhẹ. Lực cản càng nhỏ so với trọng lực thì vật rơi càng nhanh.</p>
+  <canvas class="hinh-nho" data-hinh="khong-khi" role="img" aria-label="Hòn bi và lông chim rơi trong không khí và trong chân không"></canvas>
+  <p class="mo-ta-nho" data-live></p>
+  <p class="chu-thich">Cột trái: trong không khí. Cột phải: trong ống chân không. Chấm cam là hòn bi, vạch xanh là lông chim.</p>
 </section>
 
 <section class="card">
@@ -117,6 +143,9 @@
     <li>Là chuyển động thẳng nhanh dần đều.</li>
     <li>Ở cùng một nơi trên Trái Đất và gần mặt đất, mọi vật rơi tự do với cùng một gia tốc $g$, gọi là gia tốc rơi tự do. Giá trị của $g$ phụ thuộc vĩ độ và độ cao, thường lấy $g \approx 9{,}8\ \mathrm{m/s^2}$.</li>
   </ul>
+  <canvas class="hinh-nho" data-hinh="roi-tu-do" role="img" aria-label="Ảnh chụp hoạt nghiệm vật rơi tự do"></canvas>
+  <p class="mo-ta-nho" data-live></p>
+  <p class="chu-thich">Các chấm mờ là vị trí của vật sau mỗi 0,2 s: khoảng cách giữa chúng tăng dần vì vật nhanh dần đều.</p>
 </section>
 
 <section class="card">
@@ -128,12 +157,18 @@
   <p>Thả từ độ cao $h$ thì thời gian rơi và vận tốc lúc chạm đất là:</p>
   $$t = \sqrt{\frac{2h}{g}} \qquad v = \sqrt{2gh}$$
   <p>Các công thức này không chứa khối lượng $m$.</p>
+  <canvas class="hinh-nho" data-hinh="cong-thuc" role="img" aria-label="Vật rơi với vận tốc và quãng đường tính theo công thức"></canvas>
+  <p class="mo-ta-nho" data-live></p>
+  <p class="chu-thich">Vật thả rơi từ độ cao $h = 45$ m, lấy $g = 10\ \mathrm{m/s^2}$. Bên phải là các số liệu tính theo công thức tại thời điểm đang xét.</p>
 </section>
 
 <section class="card">
   <h2>4. Ném thẳng đứng xuống dưới</h2>
   <p>Vật được ném xuống với vận tốc đầu $v_0$, chọn chiều dương hướng xuống:</p>
   $$v = v_0 + g\,t \qquad s = v_0 t + \frac{1}{2}g\,t^2$$
+  <canvas class="hinh-nho" data-hinh="nem-xuong" role="img" aria-label="So sánh vật thả rơi và vật ném xuống"></canvas>
+  <p class="mo-ta-nho" data-live></p>
+  <p class="chu-thich">Vật trái được thả ($v_0 = 0$), vật phải được ném xuống với $v_0 = 10$ m/s, cùng lấy $g = 10\ \mathrm{m/s^2}$.</p>
 </section>
 
 <section class="card">
@@ -141,6 +176,9 @@
   <p>Quãng đường đi được trong <strong>giây thứ $n$</strong> (khác với trong $n$ giây đầu):</p>
   $$\Delta s_n = s_n - s_{n-1} = \frac{g}{2}(2n - 1)$$
   <p>Quãng đường đi trong từng giây liên tiếp tỉ lệ $1 : 3 : 5 : 7 \dots$, còn quãng đường đi trong $1, 2, 3$ giây đầu tỉ lệ $1 : 4 : 9$.</p>
+  <canvas class="hinh-nho" data-hinh="giay-thu-n" role="img" aria-label="Quãng đường đi được trong từng giây"></canvas>
+  <p class="mo-ta-nho" data-live></p>
+  <p class="chu-thich">Mỗi đoạn màu là quãng đường đi được trong một giây ($g = 10\ \mathrm{m/s^2}$): $5$ m, $15$ m, $25$ m, $35$ m.</p>
 </section>
 
 <section class="card">
@@ -148,6 +186,9 @@
   <p>Thả vật rơi qua quãng đường $h$, đo thời gian rơi $t$ bằng đồng hồ đo thời gian hiện số và cổng quang điện, rồi tính:</p>
   $$g = \frac{2h}{t^2}$$
   <p>Đo nhiều lần, lấy giá trị trung bình để giảm sai số.</p>
+  <canvas class="hinh-nho" data-hinh="do-g" role="img" aria-label="Đo g bằng hai cổng quang điện"></canvas>
+  <p class="mo-ta-nho" data-live></p>
+  <p class="chu-thich">Vật rơi qua cổng quang điện trên (bắt đầu đếm) và cổng dưới (dừng đếm), cách nhau $h = 0{,}8$ m.</p>
 </section>
 
 <section class="card">
@@ -257,6 +298,68 @@
     requestAnimationFrame(ve);
   }
   requestAnimationFrame(ve);
+</script>
+<script>
+  // ---------- Hình nhỏ cho từng mục ----------
+  hinhNho['khong-khi'] = (ctx, W, H, t) => {
+    // Rơi 20 m: hòn bi gần như rơi tự do; lông chim nhanh chóng rơi đều khoảng 1,5 m/s
+    const top = 24, day = H - 18, cao = day - top, tt = t % 4.5;
+    const s = x => Math.min(1, (9.8 * x * x / 2) / 20), sLong = x => Math.min(1, 1.5 * x / 20 * 4);
+    [[W * 0.27, 'không khí', true], [W * 0.73, 'chân không', false]].forEach(([cx, ten, coKhi]) => {
+      duong(ctx, cx - 60, day, cx + 60, day, color('mut'), 2); chu(ctx, ten, cx, 12, color('ink'), 'center', 13);
+      const yb = top + cao * s(tt), yl = top + cao * (coKhi ? sLong(tt) : s(tt));
+      cham(ctx, cx - 22, yb, 9, color('orange'));
+      duong(ctx, cx + 22, yl - 9, cx + 22, yl + 9, color('teal'), 4);
+    });
+    return 'Trong không khí lông chim rơi chậm vì lực cản lớn; trong chân không hai vật rơi như nhau.';
+  };
+  hinhNho['roi-tu-do'] = (ctx, W, H, t) => {
+    const top = 18, h = H - 36, tMax = Math.sqrt(2 * 20 / 9.8), tt = t % (tMax + 1), y = x => top + h * Math.min(1, 9.8 * x * x / 2 / 20), cx = W * 0.4;
+    let nhan = -99; // chỉ ghi nhãn khi cách nhãn trước đủ xa để không đè nhau
+    for (let k = 0; k * 0.2 <= Math.min(tt, tMax); k++) { ctx.globalAlpha = 0.35; cham(ctx, cx, y(k * 0.2), 9, color('orange')); ctx.globalAlpha = 1; if (y(k * 0.2) - nhan >= 15) { chu(ctx, so(k * 0.2, 1) + ' s', cx - 18, y(k * 0.2), color('mut'), 'right', 12); nhan = y(k * 0.2); } }
+    ctx.globalAlpha = 1; cham(ctx, cx, y(Math.min(tt, tMax)), 10, color('orange'));
+    muiTen(ctx, W * 0.75, 40, W * 0.75, 100, color('red'), 4); chu(ctx, 'g', W * 0.75 + 16, 70, color('red'), 'left', 15);
+    return 'Sau mỗi 0,2 s vật đi được quãng đường dài hơn: rơi tự do là chuyển động nhanh dần đều.';
+  };
+  hinhNho['cong-thuc'] = (ctx, W, H, t) => {
+    const g = 10, h = 45, tMax = 3, tt = Math.min(t % (tMax + 1.5), tMax), s = g * tt * tt / 2, v = g * tt, top = 18, day = H - 20, cx = W * 0.22;
+    duong(ctx, cx - 40, day, cx + 40, day, color('mut'), 2); duong(ctx, cx - 30, top, cx - 30, day, color('line'), 1.5, [4, 4]);
+    cham(ctx, cx, top + (day - top) * s / h, 10, color('orange'));
+    [['t = ' + so(tt, 2) + ' s', 'ink'], ['v = g·t = ' + so(v, 1) + ' m/s', 'red'], ['s = ½g·t² = ' + so(s, 1) + ' m', 'teal'], ['v² = 2gs: ' + so(v * v, 0) + ' = ' + so(2 * g * s, 0), 'mut']]
+      .forEach(([s2, c], i) => chu(ctx, s2, W * 0.45, 36 + i * 40, color(c), 'left', 14));
+    return tt >= tMax ? 'Chạm đất sau t = √(2h/g) = 3 s với v = √(2gh) = 30 m/s.' : 'Mọi số liệu tính từ v = gt và s = ½gt², không cần biết khối lượng.';
+  };
+  hinhNho['nem-xuong'] = (ctx, W, H, t) => {
+    const g = 10, v0 = 10, h = 40, top = 22, day = H - 20, tt = t % 4.4;
+    duong(ctx, 10, day, W - 10, day, color('mut'), 2);
+    [[W * 0.3, 0, 'thả'], [W * 0.7, v0, 'ném xuống']].forEach(([cx, u, ten]) => {
+      const s = Math.min(h, u * tt + g * tt * tt / 2), v = s >= h ? Math.sqrt(u * u + 2 * g * h) : u + g * tt;
+      cham(ctx, cx, top + (day - top) * s / h, 10, color(u ? 'red' : 'orange'));
+      chu(ctx, ten, cx, 12, color('ink'), 'center', 13); chu(ctx, 'v = ' + so(v, 1) + ' m/s', cx + 18, top + (day - top) * s / h, color('mut'), 'left', 12.5);
+    });
+    return 'Vật ném xuống có thêm v₀ nên chạm đất sớm hơn: v = v₀ + gt, s = v₀t + ½gt².';
+  };
+  hinhNho['giay-thu-n'] = (ctx, W, H, t) => {
+    const n = Math.floor(t / 1.4) % 5, x0 = 40, x1 = W - 20, sc = (x1 - x0) / 80, y = H / 2, mau = ['teal', 'orange', 'red', 'violet'];
+    for (let k = 1; k <= Math.min(n, 4); k++) {
+      const a = 5 * (k - 1) ** 2, b = 5 * k * k;
+      duong(ctx, x0 + a * sc, y, x0 + b * sc, y, color(mau[k - 1]), 14);
+      chu(ctx, 'giây ' + k + ': ' + (b - a) + ' m', x0 + (a + b) / 2 * sc, y + (k % 2 ? -26 : 28), color(mau[k - 1]), 'center', 12.5);
+    }
+    duong(ctx, x0, y - 10, x0, y + 10, color('ink'), 2); chu(ctx, '0', x0, y + 22, color('mut'), 'center', 12);
+    return n === 0 ? 'Vật bắt đầu rơi từ đầu thước...' : 'Quãng đường trong từng giây tăng theo tỉ lệ 1 : 3 : 5 : 7: Δsₙ = (g/2)(2n − 1).';
+  };
+  hinhNho['do-g'] = (ctx, W, H, t) => {
+    const g = 9.8, h = 0.8, tRoi = Math.sqrt(2 * h / g), tt = t % (tRoi * 3 + 1.2), tc = tt / 3, top = 30, day = H - 30, cx = W * 0.3;
+    const s = Math.min(h, g * tc * tc / 2), y = top + (day - top) * s / h;
+    [[top, 'cổng 1'], [day, 'cổng 2']].forEach(([yy, ten]) => { duong(ctx, cx - 30, yy, cx + 30, yy, color('red'), 3); chu(ctx, ten, cx - 36, yy, color('red'), 'right', 12); });
+    cham(ctx, cx, y, 9, color('orange'));
+    duong(ctx, cx + 50, top, cx + 50, day, color('mut'), 1.5); chu(ctx, 'h = 0,8 m', cx + 58, (top + day) / 2, color('mut'), 'left', 12.5);
+    const dem = Math.min(tc, tRoi);
+    chu(ctx, 't = ' + so(dem, 3) + ' s', W * 0.78, H / 2 - 16, color('ink'), 'center', 15);
+    if (tc >= tRoi) chu(ctx, 'g = 2h/t² = ' + so(2 * h / (tRoi * tRoi), 2), W * 0.78, H / 2 + 14, color('teal'), 'center', 13);
+    return tc >= tRoi ? 'Đồng hồ dừng khi vật qua cổng 2: t ≈ 0,404 s, suy ra g = 2h/t² ≈ 9,8 m/s².' : 'Vật đang rơi giữa hai cổng, đồng hồ đang đếm...';
+  };
 </script>
 </body>
 </html>
