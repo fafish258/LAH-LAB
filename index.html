@@ -630,6 +630,7 @@ QUY TẮC BẮT BUỘC:
       tagData: null,
       tagError: '',
       reviewExam: null,
+      questionComments: null, // { saved, draft: { 'part1/id': text }, error }
       importText: '',
       importResult: null,
       importPick: [],
@@ -1101,6 +1102,7 @@ QUY TẮC BẮT BUỘC:
       unlockBox();
       UI.practiceExam = null;
       UI.reviewExam = null;
+      UI.questionComments = null;
       const [page, rawId] = location.hash.slice(1).split('/');
       let id = '';
       try { id = decodeURIComponent(rawId || ''); } catch (_) {}
@@ -1147,10 +1149,14 @@ QUY TẮC BẮT BUỘC:
       UI.activeExamId = null;
       document.getElementById('app').innerHTML = '<div class="l-wait"><p class="l-mut">Đang mở bài đã nộp...</p></div>';
       try {
-        const sub = await callRpc('lah_get_submission', { p_token: getSessionToken(), p_submission_id: id });
+        const [sub, comments] = await Promise.all([
+          callRpc('lah_get_submission', { p_token: getSessionToken(), p_submission_id: id }),
+          loadQuestionComments(id)
+        ]);
         if (location.hash !== hash) return;
         if (!sub.exam) throw new Error('SUBMISSION_NOT_FOUND');
         UI.reviewExam = sub.exam;
+        UI.questionComments = comments;
         UI.reviewSubmissionId = id;
         UI.examMode = 'review';
         UI.examAnswers = { part1: {}, part2: {}, part3: {}, part4: {}, ...sub.answers };
@@ -1442,6 +1448,110 @@ QUY TẮC BẮT BUỘC:
     }
 
     // =========================================================================
+    // 4E. NHẬN XÉT Ở CUỐI TỪNG CÂU, PHẦN I-III (cần chạy supabase-nhan-xet-tung-cau.sql)
+    // Phần IV đã có ô nhận xét riêng, lưu cùng điểm tự luận.
+    // =========================================================================
+    const commentKey = x => `${x.part}/${x.q.id}`;
+
+    // Tải nhận xét hỏng thì vẫn phải mở được bài làm, nên không ném lỗi ra ngoài
+    async function loadQuestionComments(id) {
+      try {
+        const saved = await callRpc('lah_get_question_comments', { p_token: getSessionToken(), p_submission_id: id }) || {};
+        return { saved, draft: { ...saved }, error: '' };
+      } catch (err) {
+        console.warn('Tải nhận xét từng câu lỗi:', err);
+        return { saved: {}, draft: {}, error: isMissingFunction(err) ? 'missing' : 'failed' };
+      }
+    }
+
+    // Báo lỗi một lần ở đầu bài. Khi lỗi thì ẩn các ô nhập, để khỏi lưu đè mất nhận xét cũ
+    function renderCommentNotice() {
+      const c = UI.questionComments;
+      if (!c?.error || UI.practiceExam) return '';
+      if (getCurrentUser()?.role !== 'admin') {
+        return c.error === 'failed' ? '<p class="l-notice">Chưa tải được nhận xét của thầy cô. Em tải lại trang nhé.</p>' : '';
+      }
+      return `<div class="l-notice bad"><p>${c.error === 'missing'
+        ? 'Supabase chưa có phần nhận xét từng câu. Bạn chạy file supabase-nhan-xet-tung-cau.sql trong SQL Editor một lần rồi bấm Thử lại.'
+        : 'Chưa tải được nhận xét từng câu. Bạn kiểm tra mạng rồi thử lại.'}</p>
+        <button class="l-btn ghost" style="margin-top:10px" onclick="retryQuestionComments()">Thử lại</button></div>`;
+    }
+
+    function commentStatus(key) {
+      const c = UI.questionComments;
+      const saved = c.saved[key] || '';
+      return (c.draft[key] || '').trim() !== saved ? 'Chưa lưu.' : saved ? 'Đã lưu, học sinh xem được.' : '';
+    }
+
+    function questionCommentBody(key, no) {
+      const c = UI.questionComments;
+      if (!c || c.error || UI.practiceExam) return '';
+      if (getCurrentUser()?.role !== 'admin') {
+        return c.saved[key] ? `<div class="l-sol" style="white-space:pre-line"><strong>Thầy cô nhận xét.</strong> ${escapeHtml(c.saved[key])}</div>` : '';
+      }
+      const draft = c.draft[key] || '';
+      return `
+        <details style="margin-top:12px" ${draft ? 'open' : ''}>
+          <summary class="l-link" style="cursor:pointer;padding:6px 0">Nhận xét câu ${no}</summary>
+          <div class="l-fields" style="margin-top:6px">
+            <textarea class="l-field" style="height:90px;margin:0;font:inherit" maxlength="2000" aria-label="Nhận xét câu ${no} cho học sinh" placeholder="Học sinh thấy nhận xét này ở cuối câu ${no}" oninput="editQuestionComment(this)">${escapeHtml(draft)}</textarea>
+            <div class="l-row" style="align-items:center">
+              <button type="button" class="l-btn ghost" onclick="saveQuestionComment(this)">Lưu nhận xét</button>
+              <span class="l-mut" role="status">${commentStatus(key)}</span>
+            </div>
+          </div>
+        </details>`;
+    }
+
+    function renderQuestionComment(x) {
+      if (x.part === 'part4') return '';
+      const key = commentKey(x);
+      return `<div data-comment-box="${escapeHtml(key)}" data-no="${x.no}">${questionCommentBody(key, x.no)}</div>`;
+    }
+
+    function editQuestionComment(el) {
+      const box = el.closest('[data-comment-box]');
+      const key = box.dataset.commentBox;
+      UI.questionComments.draft[key] = el.value;
+      box.querySelector('[role="status"]').textContent = commentStatus(key);
+    }
+
+    async function saveQuestionComment(btn) {
+      const c = UI.questionComments;
+      const box = btn.closest('[data-comment-box]');
+      const key = box.dataset.commentBox;
+      const cut = key.indexOf('/');
+      const status = box.querySelector('[role="status"]');
+      btn.disabled = true;
+      status.textContent = 'Đang lưu...';
+      try {
+        const r = await callRpc('lah_admin_save_question_comment', {
+          p_token: getSessionToken(), p_submission_id: UI.reviewSubmissionId,
+          p_part: key.slice(0, cut), p_question_id: key.slice(cut + 1), p_comment: c.draft[key] || ''
+        });
+        c.saved[key] = r.comment || '';
+        if (UI.questionComments === c) status.textContent = commentStatus(key) || 'Đã xóa nhận xét.';
+      } catch (err) {
+        status.textContent = 'Chưa lưu.';
+        const gone = String(err?.message || '').includes('QUESTION_NOT_FOUND');
+        adminFail(gone ? { message: 'Câu này không còn trong đề hiện tại.' } : err, 'Lưu nhận xét');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function retryQuestionComments() {
+      const hash = location.hash;
+      const c = await loadQuestionComments(UI.reviewSubmissionId);
+      if (location.hash !== hash) return;
+      UI.questionComments = c;
+      // Chỉ vẽ lại phần nhận xét để giữ điểm tự luận đang nhập dở
+      document.getElementById('comment-notice').innerHTML = renderCommentNotice();
+      document.querySelectorAll('[data-comment-box]').forEach(el => { el.innerHTML = questionCommentBody(el.dataset.commentBox, el.dataset.no); });
+      if (c.error) showToast('Vẫn chưa tải được nhận xét.', 'warning');
+    }
+
+    // =========================================================================
     // 9A. HÀM DÙNG CHUNG CHO BÀI TẬP
     // =========================================================================
     function studentExams(user) {
@@ -1648,6 +1758,7 @@ QUY TẮC BẮT BUỘC:
           </div>
           ${body}
           ${(review || preview) && q.explanation ? `<div class="l-sol"><strong>Lời giải.</strong> ${rich(q.explanation)}</div>` : ''}
+          ${review ? renderQuestionComment(x) : ''}
         </section>`;
     }
 
@@ -4602,7 +4713,8 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
                   ${studentExams(getCurrentUser()).some(e => e.id === UI.activeExamId) ? `<button class="l-btn ghost" data-exam="${escapeHtml(UI.activeExamId)}">Làm lại cả đề</button>` : ''}
                 </span>
               </section>
-              ${examChanged(exam, res) ? `<p class="l-notice">${EXAM_CHANGED}</p>` : ''}` : ''}
+              ${examChanged(exam, res) ? `<p class="l-notice">${EXAM_CHANGED}</p>` : ''}
+              ${renderCommentNotice()}` : ''}
             ${Object.keys(heads).map(p => {
               const list = qs.filter(x => x.part === p);
               return list.length ? `
@@ -5891,6 +6003,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
               <span>Đúng ${qs.filter(x => questionRight(x, res)).length} trên ${qs.length} câu<br>${fmtNum(res.score)}/${fmtNum(res.maxScore)} điểm gốc${essayPending(exam, res) ? '<br><strong>Chưa gồm điểm tự luận</strong>' : ''}</span>
             </section>
             ${examChanged(exam, res) ? `<p class="l-notice">${EXAM_CHANGED}</p>` : ''}
+            <div id="comment-notice">${renderCommentNotice()}</div>
             ${qs.map((x, i) => `${i === 0 || qs[i - 1].part !== x.part ? `<h2 class="l-part">Phần ${x.roman}</h2>` : ''}${renderQuestion(x, res)}`).join('')}
             ${(exam.part4 || []).length ? `
               <div class="l-row" style="padding-top:20px">
