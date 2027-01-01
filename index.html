@@ -133,7 +133,7 @@
     .l-toc span { color: var(--mut); }
     .l-lesson { width: 100%; max-width: 1480px; margin: 0 auto; padding: 20px clamp(16px, 3vw, 36px) 60px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-content: start; }
     .l-where { display: flex; align-items: center; gap: 14px; }
-    .l-where svg, .l-next svg { flex: none; width: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .l-where svg, .l-next svg, .l-act svg { flex: none; width: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
     .l-split, .l-text { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-content: start; }
     .l-lesson .l-text .bg-white { padding: 20px 0 0; border-width: 1px 0 0; border-radius: 0; background: none; box-shadow: none; }
     .l-next { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding-top: 24px; border-top: 1px solid var(--line); }
@@ -306,6 +306,8 @@
       .l-ex { grid-template-columns: minmax(0, 1fr); }
       .l-ex .l-act { grid-column: 1; grid-row: auto; margin-top: 8px; justify-self: start; order: 1; }
       .l-btn { padding-inline: 15px; }
+      .l-act:has(.danger) { gap: 8px; width: 100%; }
+      .l-act:has(.danger) .l-btn { flex: 1 1 auto; padding-inline: 10px; }
       .l-table th, .l-table td { padding-right: 10px; font-size: 15px; }
       .l-table td:first-child { min-width: 9em; }
       /* Bài học: nút, thanh kéo và nút xem lời giải đủ lớn để chạm bằng ngón tay */
@@ -321,7 +323,7 @@
   <div id="app" class="flex-1 flex flex-col min-h-screen"></div>
 
   <!-- Toast Container -->
-  <div id="toast-root" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+  <div id="toast-root" class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2 pointer-events-none"></div>
 
   <!-- Modal Container -->
   <div id="modal-root"></div>
@@ -5044,6 +5046,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
       }
       box.checked = hasExam(stu, box.dataset.ex);
       box.disabled = false;
+      renderApp(); // bảng chọn nằm ngoài #app nên vẫn mở
     }
 
     // ---------- Mục 1: Đề và giao bài ----------
@@ -5070,6 +5073,41 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
         </main>`;
     }
 
+    function assignState(ex) {
+      const all = students(ex.grade).length, left = unassigned(ex).length;
+      return `<p class="l-state">${all === 0 ? `Khối ${ex.grade} chưa có học sinh`
+        : left === 0 ? `<span style="color:var(--ok)">Đã giao cả khối (${all} em)</span>`
+        : left === all ? 'Chưa giao'
+        : `<span style="color:var(--flag)">Đã giao ${all - left} trên ${all} em, còn ${left} em chưa có đề</span>`}</p>`;
+    }
+
+    function examActions(ex, view = '') {
+      const id = escapeHtml(ex.id), title = escapeHtml(ex.title);
+      return `
+        <div class="l-act l-row">
+          <button class="l-btn ${unassigned(ex).length ? '' : 'ghost'}" data-id="${id}" aria-label="Giao bài: ${title}" onclick="openAssign(this.dataset.id)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/></svg>Giao bài</button>
+          ${view}
+          <button class="l-btn danger" data-id="${id}" aria-label="Xóa đề: ${title}" onclick="confirmDeleteExam(this.dataset.id)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>Xóa</button>
+        </div>`;
+    }
+
+    function openAssign(examId) {
+      const ex = STATE.exams.find(e => e.id === examId);
+      const list = students(ex.grade);
+      openBox(`
+        <h3>Giao bài</h3>
+        <p>${escapeHtml(ex.title)}</p>
+        ${list.length ? `
+          <p class="l-mut">Tích để giao, bỏ tích để thu lại. Web lưu ngay.</p>
+          <div class="l-checks" style="margin:0">${list.map(s => `
+            <label><input type="checkbox" data-stu="${escapeHtml(s.id)}" data-ex="${escapeHtml(ex.id)}" ${hasExam(s, ex.id) ? 'checked' : ''} onchange="toggleOneAssign(this)" /> ${escapeHtml(s.name)}</label>`).join('')}</div>`
+        : `<p class="l-mut">Khối ${ex.grade} chưa có học sinh nào.</p>`}
+        <div class="l-row">
+          <button class="l-btn ghost" onclick="closeModal()">Xong</button>
+          ${unassigned(ex).length ? `<button class="l-btn" data-id="${escapeHtml(ex.id)}" onclick="assignWholeGrade(this.dataset.id)">Giao cả khối ${ex.grade}</button>` : ''}
+        </div>`);
+    }
+
     function renderAdminExams() {
       const list = STATE.exams.filter(e => UI.adminGrade === 'all' || e.grade === Number(UI.adminGrade));
       return `
@@ -5080,23 +5118,13 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
           </div>
           ${gradeFilter()}
           ${list.length === 0 ? `<p class="l-mut" style="padding:28px 0">${STATE.exams.length ? 'Khối này chưa có đề.' : 'Chưa có đề nào. Bấm "Thêm đề" để đưa đề đầu tiên lên.'}</p>` : ''}
-          ${list.length ? '<div class="l-list">' : ''}${list.map(ex => {
-            const all = students(ex.grade).length;
-            const left = unassigned(ex).length;
-            return `
+          ${list.length ? '<div class="l-list">' : ''}${list.map(ex => `
               <section class="l-ex">
                 <h2><a href="#de/${encodeURIComponent(ex.id)}">${escapeHtml(ex.title)}</a></h2>
-                <div class="l-act l-row">
-                  ${left ? `<button class="l-btn" data-id="${escapeHtml(ex.id)}" onclick="assignWholeGrade(this.dataset.id)">${left === all ? `Giao cả khối ${ex.grade}` : `Giao nốt ${left} em`}</button>` : ''}
-                  <a class="l-btn ghost" href="#de/${encodeURIComponent(ex.id)}">Xem đề</a>
-                </div>
-                <p class="l-mut">Khối ${ex.grade}, ${examQuestions(ex).length} câu, ${ex.durationMinutes || 30} phút. Mã ${escapeHtml(ex.id)}</p>
-                <p class="l-state">${all === 0 ? `Khối ${ex.grade} chưa có học sinh`
-                  : left === 0 ? `<span style="color:var(--ok)">Đã giao cả khối (${all} em)</span>`
-                  : left === all ? 'Chưa giao'
-                  : `<span style="color:var(--flag)">Đã giao ${all - left} trên ${all} em, còn ${left} em chưa có đề</span>`}</p>
-              </section>`;
-          }).join('')}${list.length ? '</div>' : ''}
+                ${examActions(ex, `<a class="l-btn ghost" href="#de/${encodeURIComponent(ex.id)}">Xem đề</a>`)}
+                <p class="l-mut">Khối ${ex.grade}, ${examSize(ex)}. Mã ${escapeHtml(ex.id)}</p>
+                ${assignState(ex)}
+              </section>`).join('')}${list.length ? '</div>' : ''}
         </main>`;
     }
 
@@ -5107,22 +5135,14 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
     }
 
     function renderAdminExamDetail(ex) {
-      const list = students(ex.grade);
       return `
         <main class="l-page">
           <a class="l-back" href="#de">Về danh sách đề</a>
           <h1 class="l-h1">${escapeHtml(ex.title)}</h1>
-          <p class="l-mut">Khối ${ex.grade}, ${examQuestions(ex).length} câu, ${ex.durationMinutes || 30} phút. Mã ${escapeHtml(ex.id)}</p>
-          <h2 class="l-part">Giao cho học sinh</h2>
-          ${list.length ? `
-            <p class="l-mut">Bấm vào tên để giao hoặc thu lại. Web lưu ngay.</p>
-            <div class="l-checks">${list.map(s => `
-              <label><input type="checkbox" data-stu="${escapeHtml(s.id)}" data-ex="${escapeHtml(ex.id)}" ${hasExam(s, ex.id) ? 'checked' : ''} onchange="toggleOneAssign(this)" /> ${escapeHtml(s.name)}</label>`).join('')}</div>
-            ${unassigned(ex).length ? `<button class="l-btn" data-id="${escapeHtml(ex.id)}" onclick="assignWholeGrade(this.dataset.id)">Giao cho tất cả</button>` : ''}`
-          : `<p class="l-mut">Khối ${ex.grade} chưa có học sinh nào.</p>`}
+          <p class="l-mut">Khối ${ex.grade}, ${examSize(ex)}. Mã ${escapeHtml(ex.id)}</p>
+          <div style="display:grid;gap:14px;margin-top:14px">${assignState(ex)}${examActions(ex)}</div>
           ${renderScaleEditor(ex)}
           ${renderExamPreview(ex)}
-          <button class="l-btn danger" style="margin-top:28px" data-id="${escapeHtml(ex.id)}" onclick="confirmDeleteExam(this.dataset.id)">Xóa đề này</button>
         </main>`;
     }
 
