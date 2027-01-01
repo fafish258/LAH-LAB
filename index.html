@@ -23,7 +23,7 @@
           fontFamily: { sans: ['Lexend', 'system-ui', 'sans-serif'] },
           fontSize: { xs: ['13px', '19px'], sm: ['15px', '23px'] },
           colors: {
-            slate: { 50: '#f3f7f6', 100: '#e9f0ee', 200: '#d3dfdc', 300: '#b5c6c2', 400: '#849a96', 500: '#56706c', 600: '#3d5653', 700: '#2a4f4b', 800: '#122b29', 900: '#0f2523', 950: '#0a1f1d' },
+            slate: { 50: '#f4f6f7', 100: '#e9ecef', 200: '#d3d9de', 300: '#b9c2c9', 400: '#9aa4ad', 500: '#5a656e', 600: '#434d55', 700: '#3b444c', 800: '#1f2429', 900: '#171b1f', 950: '#121518' },
             blue: { 50: '#e8f4f2', 100: '#d2e9e5', 200: '#a8d4ce', 300: '#8be3d8', 400: '#5fd6c8', 500: '#148b83', 600: '#0b6b66', 700: '#095853', 800: '#0d4542', 900: '#0d3f3c', 950: '#082b29' },
             sky: { 50: '#e8f4f2', 100: '#d2e9e5', 200: '#a8d4ce', 300: '#8be3d8', 400: '#5fd6c8', 500: '#148b83', 600: '#0b6b66', 700: '#095853', 800: '#0d4542', 900: '#0d3f3c', 950: '#082b29' },
             teal: { 50: '#e8f4f2', 100: '#d2e9e5', 200: '#a8d4ce', 300: '#8be3d8', 400: '#5fd6c8', 500: '#148b83', 600: '#0b6b66', 700: '#095853', 800: '#0d4542', 900: '#0d3f3c', 950: '#082b29' }
@@ -41,10 +41,12 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <style>
-    /* ===== Màu chủ đạo LAH Lab (xanh ngọc, điểm cam) ===== */
-    :root { color-scheme: light; --bg:#f3f5f4; --card:#fff; --soft:#e2efec; --line:#cfdcd9; --ink:#10302e; --mut:#4d6966; --acc:#0b6b66; --on:#fff; --pic:#083d3b; --pen:#5fb5aa; --ball:#ff9a5c; --ballS:#d96f33; --ok:#0f7a4d; --okS:#dff3e8; --bad:#c02747; --badS:#fde8ec; --flag:#b4530f; }
-    html.dark { color-scheme: dark; --bg:#0c1f1e; --card:#122b29; --soft:#1a3b38; --line:#2a4f4b; --ink:#e6f5f2; --mut:#9dbcb7; --acc:#5fd6c8; --on:#06211f; --pic:#072b2a; --pen:#3f8f86; --ball:#ffa06b; --ballS:#cf7440; --ok:#7fdcae; --okS:#143d2c; --bad:#ff9aac; --badS:#45202a; --flag:#ffb27d; }
+    /* ===== Màu LAH Lab: nền xám trung tính, xanh ngọc cho nút và mục đang chọn, cam làm điểm nhấn =====
+       bg nền trang, card khung, soft ô phụ, sel mục đang chọn, line đường kẻ, edge viền chỗ bấm và nhập */
+    :root { color-scheme: light; --bg:#eaedf0; --card:#fff; --soft:#e4e8ec; --sel:#cdeae5; --line:#c9d0d6; --edge:#7b868f; --ink:#171c20; --mut:#4c565e; --acc:#0b6b66; --on:#fff; --pic:#083d3b; --pen:#5fb5aa; --ball:#ff9a5c; --ballS:#d96f33; --ok:#0b6b42; --okS:#d9f2e4; --bad:#b91f3f; --badS:#fde4e9; --flag:#a34708; }
+    html.dark { color-scheme: dark; --bg:#121518; --card:#1f2429; --soft:#2c333a; --sel:#1d4d48; --line:#3b444c; --edge:#74808a; --ink:#e8ebed; --mut:#adb6bd; --acc:#5fd6c8; --on:#06211f; --pic:#0d3a38; --pen:#4a9d94; --ball:#ffa06b; --ballS:#cf7440; --ok:#7fdcae; --okS:#173f2e; --bad:#ff9aac; --badS:#4a222c; --flag:#ffb27d; }
     body { font-family: 'Lexend', system-ui, sans-serif; background: var(--bg); color: var(--ink); overflow-x: clip; }
+    ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
     :focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; }
     ::-webkit-scrollbar { width: 8px; height: 8px; }
     ::-webkit-scrollbar-track { background: transparent; }
@@ -55,7 +57,7 @@
     .l-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 8px 20px; border: 1.5px solid var(--acc); border-radius: 14px; background: var(--acc); color: var(--on); font-weight: 600; text-align: center; }
     .l-btn:hover { filter: brightness(1.08); }
     .l-btn:disabled { opacity: .6; cursor: wait; }
-    .l-btn.ghost { background: transparent; color: var(--ink); border-color: var(--line); }
+    .l-btn.ghost { background: transparent; color: var(--ink); border-color: var(--edge); }
     .l-btn.ghost:hover { background: var(--soft); filter: none; }
     .l-ic { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--soft); color: var(--ink); }
     .l-ic svg { width: 21px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -66,13 +68,17 @@
 
     /* Đăng nhập */
     .l-login { display: grid; grid-template-columns: 1.15fr 1fr; flex: 1; min-height: 100vh; }
+    /* easeInOutSine: đúng dạng li độ của dao động điều hòa */
+    .l-swing { transform-box: view-box; transform-origin: 400px -60px; animation: l-swing 1.9s cubic-bezier(.37, 0, .63, 1) infinite alternate; }
+    @keyframes l-swing { from { transform: rotate(21deg); } to { transform: rotate(-21deg); } }
+    @media (prefers-reduced-motion: reduce) { .l-swing { animation: none; } }
     .l-pic { position: relative; overflow: hidden; background: var(--pic); color: #e9fffb; }
     .l-pic svg { position: absolute; inset: 0; width: 100%; height: 100%; }
     .l-pic b { position: relative; display: block; padding: 28px; font-size: 21px; font-weight: 600; }
     .l-form { position: relative; display: grid; align-content: center; gap: 18px; padding: 72px clamp(20px, 7vw, 100px); }
     .l-form > .l-ic { position: absolute; top: 18px; right: 18px; }
     .l-form label { display: grid; gap: 6px; font-weight: 500; font-size: 15px; }
-    .l-field { height: 50px; width: 100%; min-width: 0; max-width: 100%; padding: 0 14px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); font-size: 16px; }
+    .l-field { height: 50px; width: 100%; min-width: 0; max-width: 100%; padding: 0 14px; border: 1.5px solid var(--edge); border-radius: 14px; background: var(--card); color: var(--ink); font-size: 16px; }
     .l-pass { position: relative; margin-top: 6px; }
     .l-pass .l-field { padding-right: 66px; }
     .l-pass button { position: absolute; right: 4px; top: 3px; height: 44px; padding: 0 12px; color: var(--acc); font-size: 15px; font-weight: 500; }
@@ -80,25 +86,72 @@
     .l-err:empty { display: none; }
 
     /* Thanh trên cùng */
-    .l-top { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 8px clamp(14px, 3vw, 32px); background: var(--bg); border-bottom: 1px solid var(--line); }
+    .l-top { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 8px clamp(14px, 3vw, 32px); background: var(--card); border-bottom: 1px solid var(--line); }
     .l-brand { font-size: 19px; font-weight: 600; white-space: nowrap; }
     .l-tabs { display: flex; gap: 4px; margin-left: 10px; }
     .l-tabs a { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px; border-radius: 14px; color: var(--mut); font-weight: 500; white-space: nowrap; }
-    .l-tabs a[aria-current] { background: var(--soft); color: var(--ink); }
+    .l-tabs a[aria-current] { background: var(--sel); color: var(--ink); }
+    .l-tabs a:hover { color: var(--ink); }
+    .l-tabs svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
     .l-tabs span { min-width: 22px; padding: 0 6px; border-radius: 11px; background: var(--ball); color: #3a1702; font-size: 14px; line-height: 22px; text-align: center; }
     .l-push { margin-left: auto; }
 
+    /* Trang Hôm nay */
+    .l-hero { position: relative; overflow: hidden; display: grid; align-content: center; justify-items: start; gap: 10px; min-height: 270px; margin: 20px 0 32px; padding: 32px; border-radius: 24px; background: var(--pic); color: #e9fffb; }
+    .l-hero > svg { position: absolute; top: 0; right: 0; width: 46%; height: 100%; }
+    .l-hero > svg > path { display: none; }
+    .l-hero > :not(svg) { position: relative; max-width: 54%; }
+    .l-hero h2 { font-size: clamp(22px, 2.6vw, 30px); font-weight: 600; line-height: 1.3; text-wrap: balance; }
+    .l-hero p { color: #b9dcd6; font-weight: 500; }
+    .l-hero .l-btn { margin-top: 10px; background: var(--ball); border-color: var(--ball); color: #3a1702; }
+    .l-cols { columns: 2 340px; column-gap: 32px; }
+    .l-sec { break-inside: avoid; padding-bottom: 30px; }
+    .l-sec > h2, .l-group { margin-bottom: 12px; font-size: 19px; font-weight: 600; }
+    .l-group { margin-top: 30px; }
+    .l-list { padding: 4px 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); }
+    .l-list > :last-child { border-bottom: 0; }
+    .l-item { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+    .l-item > span { flex: 1; min-width: 0; font-weight: 500; line-height: 1.4; }
+    .l-item > strong { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .l-item small { display: block; color: var(--mut); font-size: 14px; font-weight: 400; }
+    a.l-item:hover > span { color: var(--acc); }
+    .l-item > svg { flex: none; width: 18px; fill: none; stroke: var(--mut); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .l-wave { display: block; width: 100%; height: auto; overflow: visible; }
+    .l-wave path { fill: none; stroke: var(--acc); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+    .l-wave path:first-child { stroke: var(--line); }
+    .l-wave circle { fill: var(--ball); }
+    .l-score .l-wave { flex: 1 1 260px; max-width: 420px; }
+    .l-score .l-wave path { stroke: #8be3d8; }
+    .l-score .l-wave path:first-child { stroke: #2c6660; }
+
     /* Bài học */
-    .l-learn { display: grid; grid-template-columns: 270px minmax(0, 1fr); width: 100%; max-width: 1280px; margin: 0 auto; }
-    .l-toc { position: sticky; top: 64px; align-self: start; max-height: calc(100vh - 64px); overflow-y: auto; padding: 18px 14px 28px; }
-    .l-toc h3 { padding: 14px 12px 4px; color: var(--mut); font-size: 15px; font-weight: 500; }
+    .l-toc { display: grid; }
+    .l-toc h4 { padding: 14px 12px 4px; color: var(--mut); font-size: 15px; font-weight: 500; }
     .l-toc a, .l-toc span { display: block; padding: 10px 12px; border-radius: 14px; font-size: 15px; line-height: 1.4; }
     .l-toc a:hover { background: var(--soft); }
-    .l-toc a[aria-current] { background: var(--soft); font-weight: 600; }
-    .l-toc span { color: var(--mut); opacity: .8; }
-    .l-toc small { display: block; font-size: 13px; }
-    .l-pick { display: none; }
-    .l-lesson { padding: 26px clamp(16px, 3vw, 36px) 60px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-content: start; }
+    .l-toc a[aria-current] { background: var(--sel); font-weight: 600; }
+    .l-toc span { color: var(--mut); }
+    .l-lesson { width: 100%; max-width: 1480px; margin: 0 auto; padding: 20px clamp(16px, 3vw, 36px) 60px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-content: start; }
+    .l-where { display: flex; align-items: center; gap: 14px; }
+    .l-where svg, .l-next svg { flex: none; width: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .l-split, .l-text { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-content: start; }
+    .l-lesson .l-text .bg-white { padding: 20px 0 0; border-width: 1px 0 0; border-radius: 0; background: none; box-shadow: none; }
+    .l-next { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding-top: 24px; border-top: 1px solid var(--line); }
+    .l-next .l-btn:last-child { margin-left: auto; }
+    @media (min-width: 1100px) {
+      .l-split { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 36px; }
+      .l-sim { position: sticky; top: 80px; align-self: start; max-height: calc(100vh - 96px); overflow-y: auto; border-radius: 16px; }
+      /* Gọn lại để hình và thanh kéo cùng nằm vừa một màn */
+      .l-sim .l-stage { height: clamp(calc(var(--hd) - 110px), 38vh, var(--hd)); }
+      .l-sim .p-5, .l-sim .sm\:p-5 { padding: 12px 14px; gap: 10px; }
+      .l-sim .py-4 { padding-block: 10px; }
+      .l-sim .p-3\.5 { padding: 8px 12px; }
+      .l-sim .l-live { min-height: 0; margin-top: 10px; padding: 8px 14px; }
+      .l-sim .l-stops .l-btn { min-height: 38px; padding-block: 4px; }
+      .l-sim .mt-3:not(:has(*)) { display: none; }
+      .l-lesson .l-text > .grid { grid-template-columns: minmax(0, 1fr); }
+      .l-lesson .l-text > .grid > * { grid-column: auto; }
+    }
 
     .l-stage { height: var(--hd); }
     .l-live { min-height: 3.2em; margin-top: 12px; padding: 11px 16px; border-radius: 14px; background: var(--soft); font-weight: 500; line-height: 1.5; }
@@ -109,7 +162,7 @@
     .l-look li { padding: 2px 0; }
 
     /* Danh sách bài tập */
-    .l-page { width: 100%; max-width: 900px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 32px) 60px; }
+    .l-page { width: 100%; max-width: 960px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 32px) 60px; }
     .l-ex { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 20px; align-items: center; padding: 22px 0; border-bottom: 1px solid var(--line); }
     .l-ex h2 { font-size: 18px; font-weight: 600; line-height: 1.4; }
     .l-ex .l-act { grid-column: 2; grid-row: 1 / span 3; }
@@ -124,7 +177,7 @@
     .l-saved.bad { color: var(--bad); }
     .l-exam { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 40px; width: 100%; max-width: 1120px; margin: 0 auto; padding: 26px clamp(16px, 3vw, 32px) 80px; }
     .l-part { margin-top: 30px; font-size: 19px; font-weight: 600; }
-    .l-q { padding: 24px 0; border-bottom: 1px solid var(--line); scroll-margin-top: 70px; }
+    .l-q { margin-top: 14px; padding: 20px 24px 24px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); scroll-margin-top: 78px; }
     .l-qh { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
     .l-qh b { font-weight: 600; }
     .l-flag { min-height: 44px; padding: 0 12px; border-radius: 12px; color: var(--mut); font-size: 15px; }
@@ -133,11 +186,11 @@
     .l-qt { font-size: 17px; line-height: 1.65; margin-bottom: 14px; overflow-wrap: anywhere; }
     .l-q img { max-width: 100%; max-height: 340px; margin: 12px 0; border-radius: 12px; background: #fff; }
     .l-opts { display: grid; gap: 8px; }
-    .l-opt { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 9px 14px; text-align: left; border: 1.5px solid var(--line); border-radius: 14px; background: var(--card); }
+    .l-opt { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 9px 14px; text-align: left; border: 1.5px solid var(--edge); border-radius: 14px; background: var(--card); }
     .l-opt > span { min-width: 0; }
     .l-opt > i { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--soft); font-style: normal; font-weight: 600; font-size: 15px; }
     button.l-opt:hover { border-color: var(--acc); }
-    .l-opt[aria-pressed=true] { border-color: var(--acc); background: var(--soft); }
+    .l-opt[aria-pressed=true] { border-color: var(--acc); background: var(--sel); }
     .l-opt[aria-pressed=true] > i { background: var(--acc); color: var(--on); }
     .l-opt em { margin-left: auto; font-style: normal; font-size: 14px; font-weight: 600; }
     .l-opt.l-right { border-color: var(--ok); background: var(--okS); }
@@ -147,7 +200,7 @@
     .l-tf { display: flex; align-items: center; gap: 12px; padding: 9px 0; }
     .l-tf > p { flex: 1; min-width: 0; line-height: 1.6; }
     .l-tf > div { display: flex; gap: 6px; flex: none; }
-    .l-tf button { min-width: 62px; min-height: 46px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--card); font-weight: 500; }
+    .l-tf button { min-width: 62px; min-height: 46px; border: 1.5px solid var(--edge); border-radius: 14px; background: var(--card); font-weight: 500; }
     .l-tf button:hover { border-color: var(--acc); }
     .l-tf button[aria-pressed=true] { background: var(--acc); border-color: var(--acc); color: var(--on); font-weight: 600; }
     .l-tf .l-note { flex: none; width: 130px; text-align: right; font-size: 14px; font-weight: 600; }
@@ -156,7 +209,7 @@
     .l-imgs [data-zoom] { border-radius: 12px; }
     .l-q .l-imgs img { width: 150px; height: 190px; margin: 0; object-fit: cover; border: 1.5px solid var(--line); }
     .l-imgctl { padding: 10px 0 6px; }
-    .l-pickimg { padding: 6px; border: 1.5px solid var(--line); border-radius: 12px; background: #fff; }
+    .l-pickimg { padding: 6px; border: 1.5px solid var(--edge); border-radius: 12px; background: #fff; }
     .l-pickimg:hover { border-color: var(--acc); }
     .l-pickimg img { display: block; max-width: 200px; max-height: 160px; }
     .l-crop-page { position: relative; margin-bottom: 12px; touch-action: none; cursor: crosshair; user-select: none; }
@@ -165,18 +218,18 @@
     .l-short { display: flex; align-items: center; gap: 10px; }
     .l-short .l-field { max-width: 220px; }
     .l-sol { margin-top: 14px; padding: 14px 16px; border-radius: 14px; background: var(--soft); line-height: 1.7; overflow-wrap: anywhere; }
-    .l-side { position: sticky; top: 84px; align-self: start; max-height: calc(100vh - 100px); overflow-y: auto; display: grid; gap: 14px; padding: 8px; }
+    .l-side { position: sticky; top: 84px; align-self: start; max-height: calc(100vh - 100px); overflow-y: auto; display: grid; gap: 14px; padding: 18px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); }
     .l-nav h4 { margin: 4px 0 6px; color: var(--mut); font-size: 15px; font-weight: 500; }
     .l-nav div { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 6px; margin-bottom: 10px; }
-    .l-nav button { position: relative; height: 42px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--card); font-weight: 500; }
+    .l-nav button { position: relative; height: 42px; border: 1.5px solid var(--edge); border-radius: 12px; background: var(--card); font-weight: 500; }
     .l-nav button.done { background: var(--acc); border-color: var(--acc); color: var(--on); }
-    .l-nav button.part { border-color: var(--acc); background: var(--soft); }
+    .l-nav button.part { border-color: var(--acc); background: var(--sel); }
     .l-nav button.right { background: var(--okS); border-color: var(--ok); color: var(--ok); }
     .l-nav button.wrong { background: var(--badS); border-color: var(--bad); color: var(--bad); }
     .l-nav button.flag::after { content: ''; position: absolute; top: -5px; right: -5px; width: 13px; height: 13px; border-radius: 50%; background: var(--ball); border: 2px solid var(--bg); }
     .l-prog { display: none; }
     .l-score { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; margin: 18px 0 4px; padding: 22px; border-radius: 18px; background: var(--pic); color: #e9fffb; }
-    .l-score strong { font-size: 44px; font-weight: 600; line-height: 1; }
+    .l-score > strong { font-size: 44px; font-weight: 600; line-height: 1; }
     .l-score .l-btn { background: #e9fffb; border-color: #e9fffb; color: #083d3b; }
     .l-score .l-btn.ghost { background: transparent; border-color: #5fb5aa; color: #e9fffb; }
 
@@ -189,7 +242,8 @@
     .l-wait { flex: 1; min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 20px; text-align: center; }
 
     /* Trang giáo viên */
-    .l-page.wide { max-width: 1060px; }
+    .l-page.wide { max-width: 1120px; }
+    .l-page .l-list { margin-top: 16px; }
     .l-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
     .l-back, .l-link { color: var(--acc); font-weight: 500; font-size: 15px; text-decoration: underline; text-underline-offset: 3px; }
     .l-back { display: inline-block; padding: 8px 0 14px; }
@@ -198,18 +252,19 @@
     .l-btn.danger:hover { background: var(--badS); filter: none; }
     .l-seg { display: inline-flex; flex-wrap: wrap; gap: 4px; }
     .l-seg button, .l-seg a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 15px; border-radius: 14px; color: var(--mut); font-weight: 500; }
-    .l-seg [aria-pressed=true], .l-seg [aria-current] { background: var(--soft); color: var(--ink); }
-    .l-lesson-bar { display: flex; width: 100%; max-width: 1280px; margin: 0 auto; padding: 14px 14px 0; }
+    .l-seg [aria-pressed=true], .l-seg [aria-current] { background: var(--sel); color: var(--ink); }
+    .l-lesson-bar { display: flex; width: 100%; max-width: 1480px; margin: 0 auto; padding: 14px clamp(16px, 3vw, 36px) 0; }
     .l-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 2px 14px; margin: 10px 0 16px; }
     .l-checks label { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
     .l-checks input { flex: none; width: 20px; height: 20px; accent-color: var(--acc); }
     textarea.l-field { height: 190px; padding: 12px 14px; margin: 6px 0 12px; font: 14px/1.5 ui-monospace, Consolas, monospace; resize: vertical; }
-    .l-notice { margin-top: 22px; padding: 16px 18px; border-radius: 14px; background: var(--soft); overflow-wrap: anywhere; }
+    .l-notice { margin-top: 22px; padding: 16px 18px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); overflow-wrap: anywhere; }
     .l-notice.bad { background: var(--badS); }
     .l-notice ul { margin: 8px 0 12px; padding-left: 20px; list-style: disc; }
     #import-result { scroll-margin-top: 80px; outline: none; }
     .l-page > .l-btn + .l-part, .l-row + .l-part { margin-top: 30px; }
-    .l-scroll { overflow-x: auto; }
+    .l-scroll { margin-top: 16px; padding: 4px 20px; overflow-x: auto; border: 1px solid var(--line); border-radius: 18px; background: var(--card); }
+    .l-table tr:last-child td { border-bottom: 0; }
     .l-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
     .l-table th, .l-table td { padding: 11px 14px 11px 0; text-align: left; border-bottom: 1px solid var(--line); }
     .l-table th { color: var(--mut); font-size: 15px; font-weight: 500; white-space: nowrap; }
@@ -223,7 +278,7 @@
     .l-ex[hidden] { display: none; }
 
     .l-mini { margin: 12px 0 0; }
-    .l-mini canvas { display: block; width: 100%; height: 210px; border-radius: 12px; background: var(--soft); }
+    .l-mini canvas { display: block; width: 100%; height: 210px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); }
     .l-mini figcaption { margin-top: 8px; font-size: 14px; line-height: 1.55; color: var(--mut); }
     .l-mini-live { min-height: 1.55em; margin: 0 0 4px; color: var(--ink); font-weight: 500; }
     @media (min-width: 821px) { .l-phone { display: none !important; } }
@@ -234,18 +289,23 @@
       .l-form { padding: 28px 20px 44px; align-content: start; }
       .l-form > .l-ic { top: auto; bottom: calc(100% + 14px); right: 14px; }
       .l-top { gap: 6px; padding: 8px 12px; }
-      .l-tabs { margin-left: 0; gap: 2px; }
-      .l-tabs a { padding: 0 10px; font-size: 15px; }
-      .l-learn, .l-exam { grid-template-columns: minmax(0, 1fr); }
-      .l-toc, .l-side { display: none; }
-      .l-pick { display: block; }
+      /* Điện thoại: các mục nằm dưới đáy, vừa tầm ngón cái */
+      .l-tabs { position: fixed; inset: auto 0 0; z-index: 30; margin: 0; gap: 0; padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); background: var(--card); border-top: 1px solid var(--line); }
+      .l-tabs a { position: relative; flex: 1; flex-direction: column; justify-content: center; gap: 2px; min-height: 52px; padding: 0 2px; font-size: 13px; }
+      .l-tabs span { position: absolute; top: 0; left: calc(50% + 6px); min-width: 20px; font-size: 12px; line-height: 20px; }
+      #app:has(.l-tabs) { padding-bottom: calc(66px + env(safe-area-inset-bottom)); }
+      #toast-root { bottom: 84px; }
+      .l-hero { min-height: 0; padding: 180px 20px 22px; }
+      .l-hero > svg { width: 100%; height: 170px; }
+      .l-hero > :not(svg) { max-width: 100%; }
+      .l-list, .l-scroll { padding-inline: 16px; }
+      .l-q { padding: 14px 14px 18px; }
+      .l-exam { grid-template-columns: minmax(0, 1fr); }
+      .l-side { display: none; }
       .l-prog { display: inline-flex; }
       .l-ex { grid-template-columns: minmax(0, 1fr); }
       .l-ex .l-act { grid-column: 1; grid-row: auto; margin-top: 8px; justify-self: start; order: 1; }
       .l-btn { padding-inline: 15px; }
-      .l-teacher { flex-wrap: wrap; }
-      .l-teacher .l-tabs { order: 9; width: 100%; overflow-x: auto; scrollbar-width: none; }
-      .l-teacher .l-tabs a { padding: 0 8px; }
       .l-table th, .l-table td { padding-right: 10px; font-size: 15px; }
       .l-table td:first-child { min-width: 9em; }
       /* Bài học: nút, thanh kéo và nút xem lời giải đủ lớn để chạm bằng ngón tay */
@@ -253,8 +313,6 @@
       .l-lesson input[type=range] { height: 30px; }
       .l-lesson summary { padding: 8px 0; }
     }
-    @media (max-width: 420px) { .l-teacher .l-tabs a { padding: 0 6px; font-size: 14.5px; } }
-    @media (max-width: 370px) { .l-brand { display: none; } }
   </style>
 </head>
 <body class="min-h-screen flex flex-col antialiased">
@@ -617,7 +675,7 @@ QUY TẮC BẮT BUỘC:
     };
 
     const UI = {
-      tab: 'theory',
+      tab: 'home',
       selectedLessonId: '11-1',
       adminGrade: 'all',
       adminSearch: '',
@@ -771,13 +829,19 @@ QUY TẮC BẮT BUỘC:
       sendLessonTheme();
     }
 
-    function toggleDarkMode() {
+    function toggleDarkMode(button) {
       STATE.darkMode = !STATE.darkMode;
       try { localStorage.setItem('lah_theme', STATE.darkMode ? 'dark' : 'light'); } catch (_) {}
       const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      // Cả trang mờ dần sang nền mới; trình duyệt cũ thì đổi ngay
-      if (document.startViewTransition && !calm) document.startViewTransition(applyTheme).ready.catch(() => {});
-      else applyTheme();
+      if (!document.startViewTransition || calm) return applyTheme(); // trình duyệt cũ thì đổi ngay
+      // Nền mới loang tròn ra từ nút vừa bấm
+      const box = button.getBoundingClientRect();
+      const x = box.left + box.width / 2, y = box.top + box.height / 2;
+      const far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+      document.startViewTransition(applyTheme).ready.then(() => document.documentElement.animate(
+        { clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${far}px at ${x}px ${y}px)`] },
+        { duration: 600, easing: 'cubic-bezier(.4, 0, .4, 1)', pseudoElement: '::view-transition-new(root)' }
+      ), () => {});
     }
 
     function showToast(message, type = 'info') {
@@ -859,8 +923,8 @@ QUY TẮC BẮT BUỘC:
       if (!root) return;
       root.innerHTML = `
         <div onclick="closeModal()" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div onclick="event.stopPropagation()" class="w-full max-w-md bg-white dark:bg-[#122b29] rounded-2xl border border-slate-200 dark:border-[#2a4f4b] shadow-xl p-5 space-y-4">
-            <div class="flex items-center justify-between border-b border-slate-100 dark:border-[#2a4f4b] pb-3">
+          <div onclick="event.stopPropagation()" class="w-full max-w-md bg-white dark:bg-[#1f2429] rounded-2xl border border-slate-200 dark:border-[#3b444c] shadow-xl p-5 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 dark:border-[#3b444c] pb-3">
               <h3 class="font-bold text-base text-slate-900 dark:text-white">Bảng hằng số Vật lý cơ bản</h3>
               <button onclick="closeModal()" class="w-7 h-7 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 font-bold">✕</button>
             </div>
@@ -906,23 +970,36 @@ QUY TẮC BẮT BUỘC:
       document.getElementById('login-eye').textContent = show ? 'Ẩn' : 'Hiện';
     }
 
-    function renderLoginScreen() {
+    function pendulumArt(align = 'xMidYMid') {
       const ghosts = [-21, -18, -11, -1, 10].map((a, i) => `
         <g transform="rotate(${a} 400 -60)" opacity="${0.16 + i * 0.13}">
           <path d="M400 -60V560" stroke="var(--pen)" stroke-width="5"/><circle cx="400" cy="600" r="66" fill="var(--pen)"/>
         </g>`).join('');
       return `
+        <svg viewBox="0 0 800 800" preserveAspectRatio="${align} slice" aria-hidden="true">
+          <path d="M0 690Q400 860 800 690V800H0z" fill="var(--pen)" opacity=".16"/>
+          ${ghosts}
+          <g class="l-swing" transform="rotate(21 400 -60)">
+            <path d="M400 -60V560" stroke="var(--pen)" stroke-width="6"/>
+            <circle cx="400" cy="600" r="70" fill="var(--ball)"/>
+            <path d="M350 649A70 70 0 0 0 449 551A88 88 0 0 1 350 649z" fill="var(--ballS)"/>
+          </g>
+        </svg>`;
+    }
+
+    // Sóng chạy tới đâu là được tới đó, như đồ thị x(t) trong bài học
+    function waveBar(ratio) {
+      const end = Math.max(0, Math.min(1, ratio || 0)) * 400;
+      const y = x => (20 - 13 * Math.sin(x / 400 * Math.PI * 6)).toFixed(1);
+      const path = to => { let d = 'M0 20'; for (let x = 4; x < to; x += 4) d += `L${x} ${y(x)}`; return `${d}L${to} ${y(to)}`; };
+      return `<svg class="l-wave" viewBox="-10 0 420 40" aria-hidden="true"><path d="${path(400)}"/><path d="${path(end)}"/><circle cx="${end}" cy="${y(end)}" r="9"/></svg>`;
+    }
+
+    function renderLoginScreen() {
+      return `
         <div class="l-login">
           <div class="l-pic">
-            <svg viewBox="0 0 800 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-              <path d="M0 690Q400 860 800 690V800H0z" fill="var(--pen)" opacity=".16"/>
-              ${ghosts}
-              <g transform="rotate(21 400 -60)">
-                <path d="M400 -60V560" stroke="var(--pen)" stroke-width="6"/>
-                <circle cx="400" cy="600" r="70" fill="var(--ball)"/>
-                <path d="M350 649A70 70 0 0 0 449 551A88 88 0 0 1 350 649z" fill="var(--ballS)"/>
-              </g>
-            </svg>
+            ${pendulumArt()}
             <b>LAH Lab</b>
           </div>
           <form class="l-form" onsubmit="handleLoginSubmit(event)">
@@ -1108,28 +1185,26 @@ QUY TẮC BẮT BUỘC:
       try { id = decodeURIComponent(rawId || ''); } catch (_) {}
       if (page === 'xem') return openSubmission(id);
       if (user.role === 'admin') {
-        const tabs = { 'bai-moi': 'bai-moi', 'them-de': 'them-de', 'hoc-sinh': 'hoc-sinh', 'ket-qua': 'ket-qua', 'bai-hoc': 'theory' };
-        UI.tab = tabs[page] || 'de';
+        const tabs = { 'bai-moi': 'bai-moi', 'them-de': 'them-de', 'hoc-sinh': 'hoc-sinh', 'ket-qua': 'ket-qua', 'bai-hoc': 'theory', de: 'de' };
+        UI.tab = tabs[page] || 'home';
         UI.adminExamId = page === 'de' ? id : '';
         UI.resultView = UI.tab === 'ket-qua' && id === 'dang' ? 'dang' : '';
         if (UI.resultView) loadTagData();
         if (UI.tab === 'theory') {
           if (/^1[012]/.test(id)) UI.lessonGrade = Number(id.slice(0, 2));
-          const ready = CURRICULUM[UI.lessonGrade].flatMap(ch => ch.lessons).filter(ls => ls.ready);
+          const ready = readyLessons(UI.lessonGrade);
           UI.selectedLessonId = (ready.find(ls => ls.id === id) || ready[0])?.id || null;
         }
-        renderApp();
-        window.scrollTo(0, 0);
-        return;
+        return showPage();
       }
-      const lessons = (CURRICULUM[user.grade] || []).flatMap(ch => ch.lessons).filter(ls => ls.ready);
+      const lessons = readyLessons(user.grade);
       const exam = page === 'lam-bai' ? studentExams(user).find(e => e.id === id) : null;
 
       if (exam) {
         openExam(exam);
       } else {
         UI.activeExamId = null;
-        UI.tab = page === 'bai-hoc' || (!page && lessons.length) ? 'theory' : 'exams';
+        UI.tab = { 'bai-hoc': 'theory', 'bai-tap': 'exams' }[page] || 'home';
         if (UI.tab === 'theory') {
           let saved = null;
           try { saved = localStorage.getItem('lah_last_lesson'); } catch (_) {}
@@ -1138,8 +1213,18 @@ QUY TẮC BẮT BUỘC:
           try { if (pick) localStorage.setItem('lah_last_lesson', pick); } catch (_) {}
         }
       }
+      showPage();
+    }
+
+    function showPage() {
       renderApp();
       window.scrollTo(0, 0);
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      document.querySelector('main')?.animate({ opacity: [0, 1], transform: ['translateY(8px)', 'none'] }, { duration: 220, easing: 'ease-out' });
+    }
+
+    function readyLessons(grade) {
+      return (CURRICULUM[grade] || []).flatMap(ch => ch.lessons).filter(ls => ls.ready);
     }
 
     // Mở lại một bài đã nộp, dùng chung cho học sinh và giáo viên
@@ -1216,7 +1301,7 @@ QUY TẮC BẮT BUỘC:
 
     function themeButton() {
       return `
-        <button type="button" class="l-ic" onclick="toggleDarkMode()" aria-label="Đổi nền sáng hoặc tối" title="Đổi nền sáng hoặc tối">
+        <button type="button" class="l-ic" onclick="toggleDarkMode(this)" aria-label="Đổi nền sáng hoặc tối" title="Đổi nền sáng hoặc tối">
           <svg class="l-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>
           <svg class="l-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
         </button>`;
@@ -1635,6 +1720,8 @@ QUY TẮC BẮT BUỘC:
           ? (review ? 'Câu' : `${done}/${qs.length}`)
           : (review ? 'Kết quả từng câu' : `Đã làm ${done} trên ${qs.length} câu`);
       });
+      const wave = document.querySelector('[data-wave]');
+      if (wave) wave.innerHTML = waveBar(done / qs.length);
       document.querySelectorAll('[data-goto]').forEach(btn => {
         const x = qs.find(y => y.q.id === btn.dataset.goto);
         const res = UI.lastSubmissionResult;
@@ -1807,8 +1894,8 @@ QUY TẮC BẮT BUỘC:
 
     function motionColors() {
       return STATE.darkMode
-        ? { bg: '#0f2624', ink: '#e6f5f2', mut: '#9dbcb7', axis: '#6f918c', grid: '#2a4f4b', faint: '#34625c', teal: '#5fd6c8', v: '#b9a4ff', rose: '#ff8fa3', ball: '#ffa06b', ballInk: '#ffb27d', blue: '#8ab8ff', water: [95, 214, 200] }
-        : { bg: '#ffffff', ink: '#10302e', mut: '#4d6966', axis: '#7b9490', grid: '#d5e0dd', faint: '#bcd6d2', teal: '#0b7f77', v: '#6d3fd6', rose: '#d4244c', ball: '#f08a3c', ballInk: '#b4530f', blue: '#2563c9', water: [11, 127, 119] };
+        ? { bg: '#171b1f', ink: '#e8ebed', mut: '#adb6bd', axis: '#85919a', grid: '#39424a', faint: '#4b5760', teal: '#5fd6c8', v: '#bba7ff', rose: '#ff8fa3', ball: '#ffa06b', ballInk: '#ffb27d', blue: '#8ab8ff', water: [95, 214, 200] }
+        : { bg: '#ffffff', ink: '#171c20', mut: '#4c565e', axis: '#75818a', grid: '#d3d9de', faint: '#b3bec6', teal: '#0b7a73', v: '#6535d0', rose: '#c91f45', ball: '#ea7a25', ballInk: '#a34708', blue: '#2058b8', water: [11, 127, 119] };
     }
 
     // Bộ vẽ chung. Chữ có viền nền để không bị đường vẽ đè lên.
@@ -2222,25 +2309,35 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
     // =========================================================================
     // 6. NAVBAR & LOGIN UI
     // =========================================================================
+    const TAB_ICONS = {
+      home: '<path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/>',
+      theory: '<path d="M12 6c-2-2-5-2-9-2v14c4 0 7 0 9 2 2-2 5-2 9-2V4c-4 0-7 0-9 2zM12 6v14"/>',
+      exams: '<path d="M6 3h9l4 4v14H6zM9.5 12h6M9.5 16h4"/>',
+      de: '<path d="M6 3h9l4 4v14H6zM9.5 12h6M9.5 16h4"/>',
+      'hoc-sinh': '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14a6.5 6.5 0 0 1 3.5 6"/>',
+      'ket-qua': '<path d="M5 20v-8M12 20V5M19 20v-11"/>'
+    };
+    const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
+
     function renderTopNavbar(user) {
       const student = user.role === 'student';
       const todo = student ? studentExams(user).filter(ex => examSubmissions(ex.id).length === 0).length : 0;
+      const parent = { 'them-de': 'de', xem: 'ket-qua', 'bai-moi': 'theory' }[UI.tab] || UI.tab;
       const tab = (key, href, label) =>
-        `<a href="${href}" ${UI.tab === key || (UI.tab === 'them-de' && key === 'de') || (UI.tab === 'xem' && key === 'ket-qua') || (UI.tab === 'bai-moi' && key === 'theory') ? 'aria-current="page"' : ''}>${label}</a>`;
+        `<a href="${href}" ${parent === key ? 'aria-current="page"' : ''}><svg class="l-phone" viewBox="0 0 24 24" aria-hidden="true">${TAB_ICONS[key]}</svg>${label}</a>`;
       return `
-        <header class="l-top ${student ? '' : 'l-teacher'}">
+        <header class="l-top">
           <span class="l-brand">LAH Lab</span>
-          ${student ? `
-            <nav class="l-tabs">
+          <nav class="l-tabs" aria-label="Các mục">
+            ${tab('home', '#hom-nay', 'Hôm nay')}
+            ${student ? `
               ${tab('theory', '#bai-hoc', 'Bài học')}
-              ${tab('exams', '#bai-tap', `Bài tập${todo ? ` <span aria-label="${todo} đề chưa làm">${todo}</span>` : ''}`)}
-            </nav>` : `
-            <nav class="l-tabs">
-              ${tab('de', '#de', 'Đề và giao bài')}
+              ${tab('exams', '#bai-tap', `Bài tập${todo ? ` <span aria-label="${todo} đề chưa làm">${todo}</span>` : ''}`)}` : `
+              ${tab('de', '#de', 'Đề')}
               ${tab('hoc-sinh', '#hoc-sinh', 'Học sinh')}
               ${tab('ket-qua', '#ket-qua', 'Kết quả')}
-              ${tab('theory', '#bai-hoc', 'Bài học')}
-            </nav>`}
+              ${tab('theory', '#bai-hoc', 'Bài học')}`}
+          </nav>
           <span class="l-push"></span>
           <span class="l-mut l-hide">${escapeHtml(user.name)}${user.grade ? `, khối ${user.grade}` : ''}</span>
           ${themeButton()}
@@ -2259,37 +2356,94 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
     // 7. STUDENT WORKSPACE
     // =========================================================================
     function renderStudentWorkspace(user) {
-      return UI.tab === 'theory'
-        ? renderTheorySection(user)
-        : renderExamListSection(user, studentExams(user));
+      if (UI.tab === 'theory') return renderTheorySection(user);
+      return UI.tab === 'home' ? renderHome(user) : renderExamListSection(user, studentExams(user));
+    }
+
+    // Việc nên làm nhất, nằm to trên cùng
+    function hero(title, note, action) {
+      return `<section class="l-hero">${pendulumArt('xMidYMax')}<h2>${title}</h2>${note ? `<p>${note}</p>` : ''}${action}</section>`;
+    }
+
+    function homeList(title, items) {
+      return items.length ? `<section class="l-sec"><h2>${title}</h2><div class="l-list">${items.join('')}</div></section>` : '';
+    }
+
+    function homeItem(href, title, note = '', value = '') {
+      return `<a class="l-item" href="${href}"><span>${title}${note ? `<small>${note}</small>` : ''}</span>${value ? `<strong>${value}</strong>` : ''}${ARROW}</a>`;
+    }
+
+    function examRows(exams) {
+      return exams.map(ex => ({ ex, subs: examSubmissions(ex.id), draft: loadDraft(ex.id) }));
+    }
+
+    function examSize(ex) {
+      return `${examQuestions(ex).length} câu, ${ex.durationMinutes || 30} phút`;
+    }
+
+    function renderHome(user) {
+      const rows = examRows(studentExams(user));
+      const open = [...rows.filter(r => r.draft), ...rows.filter(r => !r.draft && !r.subs.length)];
+      const lessons = readyLessons(user.grade);
+      let saved = null;
+      try { saved = localStorage.getItem('lah_last_lesson'); } catch (_) {}
+      const at = lessons.findIndex(ls => ls.id === saved);
+      const study = lessons.slice(Math.max(at, 0), Math.max(at, 0) + 3);
+      const first = open[0];
+      const top = first
+        ? hero(escapeHtml(first.ex.title), first.draft ? `Đang làm dở, còn ${formatTime(first.draft.secondsLeft)}` : examSize(first.ex),
+          `<button class="l-btn" data-exam="${escapeHtml(first.ex.id)}">${first.draft ? 'Làm tiếp' : 'Bắt đầu'}</button>`)
+        : study.length
+          ? hero(study[0].title, '', `<a class="l-btn" href="#bai-hoc/${study[0].id}">${at < 0 ? 'Vào học' : 'Học tiếp'}</a>`)
+          : hero('Chưa có bài mới', 'Khi thầy cô giao đề, đề sẽ hiện ở đây.', '<button class="l-btn" onclick="this.disabled = true; loadBootstrapFromSupabase()">Kiểm tra lại</button>');
+      return `
+        <main class="l-page wide">
+          <h1 class="l-h1">Chào ${escapeHtml(String(user.name || 'em').trim().split(/\s+/).pop())}</h1>
+          ${top}
+          <div class="l-cols">
+            ${homeList(at < 0 ? 'Bài học' : 'Học tiếp', (first ? study : study.slice(1)).map(ls => homeItem(`#bai-hoc/${ls.id}`, ls.title)))}
+            ${homeList('Đề cần làm', open.slice(1, 5).map(({ ex, draft }) => homeItem(`#lam-bai/${encodeURIComponent(ex.id)}`, escapeHtml(ex.title), draft ? `Đang làm dở, còn ${formatTime(draft.secondsLeft)}` : examSize(ex))))}
+            ${homeList('Điểm gần đây', STATE.submissions.slice(0, 4).map(s => homeItem(`#xem/${s.id}`, escapeHtml(s.examTitle || s.examId), escapeHtml(s.submittedAt), STATE.pending.includes(s.id) ? '<small>Chờ chấm</small>' : score10(s.score, s.maxScore))))}
+          </div>
+        </main>`;
     }
 
     function renderTheorySection(user) {
-      const chapters = CURRICULUM[user.grade] || [];
       const id = UI.selectedLessonId;
+      const chapter = (CURRICULUM[user.grade] || []).find(ch => ch.lessons.some(ls => ls.id === id));
+      const ready = readyLessons(user.grade), at = ready.findIndex(ls => ls.id === id);
+      const prev = ready[at - 1], next = at >= 0 && ready[at + 1];
       return `
-        <div class="l-learn">
-          <aside class="l-toc" aria-label="Mục lục">
-            <p class="l-mut" style="padding:0 12px">Bài chữ nhạt đang được soạn.</p>
-            ${chapters.map(ch => `
-              <h3>${ch.chapter}</h3>
-              ${ch.lessons.map(ls => ls.ready
-                ? `<a href="#bai-hoc/${ls.id}" ${ls.id === id ? 'aria-current="page"' : ''}>${ls.title}</a>`
-                : `<span>${ls.title}</span>`).join('')}
-            `).join('')}
-          </aside>
-          <main class="l-lesson">
-            <select class="l-field l-pick" aria-label="Chọn bài học" onchange="location.hash = 'bai-hoc/' + this.value">
-              ${id ? '' : '<option selected disabled>Danh sách bài học</option>'}
-              ${chapters.map(ch => `
-                <optgroup label="${ch.chapter}">
-                  ${ch.lessons.map(ls => `<option value="${ls.id}" ${ls.id === id ? 'selected' : ''} ${ls.ready ? '' : 'disabled'}>${ls.title}${ls.ready ? '' : ' (sắp có)'}</option>`).join('')}
-                </optgroup>`).join('')}
-            </select>
-            ${renderLessonBody(id, user.grade)}
-          </main>
-        </div>
+        <main class="l-lesson">
+          <div class="l-where">
+            <button class="l-btn ghost" onclick="openToc(${user.grade})"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Mục lục</button>
+            ${chapter ? `<span class="l-mut">${chapter.chapter}</span>` : ''}
+          </div>
+          ${renderLessonBody(id, user.grade)}
+          ${at < 0 ? '' : `<nav class="l-next" aria-label="Chuyển bài">
+            ${prev ? `<a class="l-btn ghost" href="#bai-hoc/${prev.id}">${prev.title.split(':')[0]}</a>` : ''}
+            ${next ? `<a class="l-btn" href="#bai-hoc/${next.id}">${next.title}${ARROW}</a>`
+              : getCurrentUser().role === 'student' ? `<a class="l-btn" href="#bai-tap">Sang bài tập${ARROW}</a>` : ''}
+          </nav>`}
+        </main>
       `;
+    }
+
+    function openToc(grade) {
+      openBox(`
+        <h3>Mục lục khối ${grade}</h3>
+        <p class="l-mut">Bài chữ nhạt đang được soạn.</p>
+        <nav class="l-toc" aria-label="Mục lục">${(CURRICULUM[grade] || []).map(ch => `
+          <h4>${ch.chapter}</h4>
+          ${ch.lessons.map(ls => ls.ready
+            ? `<a href="#bai-hoc/${ls.id}" onclick="closeModal()" ${ls.id === UI.selectedLessonId ? 'aria-current="page"' : ''}>${ls.title}</a>`
+            : `<span>${ls.title}</span>`).join('')}`).join('')}
+        </nav>
+        <button class="l-btn ghost" onclick="closeModal()">Đóng</button>`);
+      const here = document.querySelector('.l-toc [aria-current]');
+      if (!here) return;
+      here.focus();
+      here.scrollIntoView({ block: 'center' });
     }
 
     function renderPlaceholderLesson(grade) {
@@ -2365,37 +2519,37 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
           </div>
 
           <!-- Responsive Canvas Wrapper -->
-          <div class="p-4 sm:p-5 bg-[#f7faf9] dark:bg-[#0f2523]">
-            <div class="l-stage relative w-full rounded-xl overflow-hidden border border-slate-200 dark:border-[#2a4f4b] shadow-inner bg-white dark:bg-[#0f2624]" style="--hm:300px;--hd:340px">
+          <div class="p-4 sm:p-5 bg-[#f6f7f8] dark:bg-[#1a1f23]">
+            <div class="l-stage relative w-full rounded-xl overflow-hidden border border-slate-200 dark:border-[#3b444c] shadow-inner bg-white dark:bg-[#171b1f]" style="--hm:300px;--hd:340px">
               <canvas id="shm-motion-canvas" width="760" height="300" class="block w-full h-full" style="width: 100%; height: 100%; display: block;"></canvas>
             </div>${motionNote('11-1')}
 
             <!-- Color Legend -->
-            <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-600 dark:text-[#b5cdc9] px-1">
+            <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-600 dark:text-[#bcc5cb] px-1">
             </div>
           </div>
 
           <!-- Controls & Live Readouts -->
-          <div class="p-5 grid grid-cols-1 md:grid-cols-3 gap-4 border-t border-slate-100 dark:border-[#2a4f4b] bg-white dark:bg-[#122b29]">
-            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#17342f] border border-slate-200/70 dark:border-[#2a4a46]">
+          <div class="p-5 grid grid-cols-1 md:grid-cols-3 gap-4 border-t border-slate-100 dark:border-[#3b444c] bg-white dark:bg-[#1f2429]">
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#2a3138] border border-slate-200/70 dark:border-[#3b444c]">
               <div class="flex justify-between text-xs font-semibold mb-2">
-                <span class="text-slate-700 dark:text-[#e6f5f2]">Biên độ $A$</span>
+                <span class="text-slate-700 dark:text-[#e8ebed]">Biên độ $A$</span>
                 <span id="val-m1-amp" class="text-blue-600 dark:text-[#5fd6c8] font-bold">${motion1State.A.toFixed(1)} cm</span>
               </div>
               <input type="range" min="2" max="8" step="0.5" value="${motion1State.A}" oninput="updateMotion1Param('A', this.value)" class="w-full accent-blue-600 dark:accent-sky-400 cursor-pointer" />
             </div>
 
-            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#17342f] border border-slate-200/70 dark:border-[#2a4a46]">
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#2a3138] border border-slate-200/70 dark:border-[#3b444c]">
               <div class="flex justify-between text-xs font-semibold mb-2">
-                <span class="text-slate-700 dark:text-[#e6f5f2]">Tần số góc $\\omega$</span>
+                <span class="text-slate-700 dark:text-[#e8ebed]">Tần số góc $\\omega$</span>
                 <span id="val-m1-omega" class="text-blue-600 dark:text-[#5fd6c8] font-bold">${motion1State.omega.toFixed(1)} rad/s</span>
               </div>
               <input type="range" min="1.0" max="6.0" step="0.5" value="${motion1State.omega}" oninput="updateMotion1Param('omega', this.value)" class="w-full accent-blue-600 dark:accent-sky-400 cursor-pointer" />
             </div>
 
-            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#17342f] border border-slate-200/70 dark:border-[#2a4a46]">
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#2a3138] border border-slate-200/70 dark:border-[#3b444c]">
               <div class="flex justify-between text-xs font-semibold mb-2">
-                <span class="text-slate-700 dark:text-[#e6f5f2]">Pha ban đầu $\\varphi$</span>
+                <span class="text-slate-700 dark:text-[#e8ebed]">Pha ban đầu $\\varphi$</span>
                 <span id="val-m1-phi" class="text-blue-600 dark:text-[#5fd6c8] font-bold">${formatPhiLabel(motion1State.phiDeg)} rad</span>
               </div>
               <input type="range" min="-180" max="180" step="30" value="${motion1State.phiDeg}" oninput="updateMotion1Param('phiDeg', this.value)" class="w-full accent-blue-600 dark:accent-sky-400 cursor-pointer" />
@@ -2600,12 +2754,12 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
             </div>
           </div>
 
-          <div class="p-4 sm:p-5 bg-[#f7faf9] dark:bg-[#0f2523]">
-            <div class="l-stage relative w-full rounded-xl overflow-hidden border border-slate-200 dark:border-[#2a4f4b] shadow-inner bg-white dark:bg-[#0f2624]" style="--hm:300px;--hd:350px">
+          <div class="p-4 sm:p-5 bg-[#f6f7f8] dark:bg-[#1a1f23]">
+            <div class="l-stage relative w-full rounded-xl overflow-hidden border border-slate-200 dark:border-[#3b444c] shadow-inner bg-white dark:bg-[#171b1f]" style="--hm:300px;--hd:350px">
               <canvas id="phase-motion-canvas" width="760" height="305" class="block w-full h-full" style="width: 100%; height: 100%; display: block;"></canvas>
             </div>${motionNote('11-2')}
             <div class="mt-3 flex flex-wrap items-center justify-between gap-2 px-1">
-              <div class="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-slate-600 dark:text-[#b5cdc9]">
+              <div class="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-slate-600 dark:text-[#bcc5cb]">
                 <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
                   <input type="checkbox" ${motion2State.show1 ? 'checked' : ''} onchange="toggleMotion2Item('show1', this.checked)" class="accent-blue-600 rounded" />
                   <span class="w-3 h-1 rounded-full bg-[#0b8a82] dark:bg-[#5fd6c8]"></span>Dao động 1: $x_1(t)$
@@ -2627,27 +2781,27 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
             </div>
           </div>
 
-          <div class="p-5 grid grid-cols-1 md:grid-cols-3 gap-4 border-t border-slate-100 dark:border-[#2a4f4b] bg-white dark:bg-[#122b29]">
-            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#17342f] border border-slate-200/70 dark:border-[#2a4a46]">
+          <div class="p-5 grid grid-cols-1 md:grid-cols-3 gap-4 border-t border-slate-100 dark:border-[#3b444c] bg-white dark:bg-[#1f2429]">
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#2a3138] border border-slate-200/70 dark:border-[#3b444c]">
               <div class="flex justify-between text-xs font-semibold mb-2">
-                <span class="text-slate-700 dark:text-[#e6f5f2]">Độ lệch pha $\\Delta\\varphi$</span>
+                <span class="text-slate-700 dark:text-[#e8ebed]">Độ lệch pha $\\Delta\\varphi$</span>
                 <span id="val-m2-dphi" class="text-teal-600 dark:text-teal-400 font-bold">${formatPhiLabel(motion2State.deltaPhiDeg)} rad</span>
               </div>
               <input id="input-m2-dphi" type="range" min="-180" max="180" step="30" value="${motion2State.deltaPhiDeg}" oninput="updateMotion2Param('deltaPhiDeg', this.value)" class="w-full accent-teal-600 dark:accent-teal-400 cursor-pointer" />
             </div>
 
-            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#17342f] border border-slate-200/70 dark:border-[#2a4a46]">
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#2a3138] border border-slate-200/70 dark:border-[#3b444c]">
               <div class="flex justify-between text-xs font-semibold mb-2">
-                <span class="text-slate-700 dark:text-[#e6f5f2]">Tần số $f$</span>
+                <span class="text-slate-700 dark:text-[#e8ebed]">Tần số $f$</span>
                 <span id="val-m2-freq" class="text-blue-600 dark:text-[#5fd6c8] font-bold">${motion2State.f.toFixed(2)} Hz</span>
               </div>
               <input type="range" min="0.20" max="1.00" step="0.05" value="${motion2State.f}" oninput="updateMotion2Param('f', this.value)" class="w-full accent-blue-600 dark:accent-sky-400 cursor-pointer" />
             </div>
 
-            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#17342f] border border-slate-200/70 dark:border-[#2a4a46]">
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#2a3138] border border-slate-200/70 dark:border-[#3b444c]">
               <div class="flex justify-between text-xs font-semibold mb-2">
-                <span class="text-slate-700 dark:text-[#e6f5f2]">Biên độ $A_2$ ($A_1 = 5.5\\text{ cm}$)</span>
-                <span id="val-m2-a2" class="text-amber-600 dark:text-amber-400 font-bold">${motion2State.A2.toFixed(1)} cm</span>
+                <span class="text-slate-700 dark:text-[#e8ebed]">Biên độ $A_2$ ($A_1 = 5.5\\text{ cm}$)</span>
+                <span id="val-m2-a2" class="text-amber-800 dark:text-amber-400 font-bold">${motion2State.A2.toFixed(1)} cm</span>
               </div>
               <input type="range" min="2.0" max="6.5" step="0.5" value="${motion2State.A2}" oninput="updateMotion2Param('A2', this.value)" class="w-full accent-amber-500 cursor-pointer" />
             </div>
@@ -2835,11 +2989,11 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
             </div>
           </div>
 
-          <div class="p-4 sm:p-5 bg-[#f7faf9] dark:bg-[#0f2523]">
-            <div class="l-stage relative w-full rounded-xl overflow-hidden border border-slate-200 dark:border-[#2a4f4b] shadow-inner bg-white dark:bg-[#0f2624]" style="--hm:450px;--hd:480px">
+          <div class="p-4 sm:p-5 bg-[#f6f7f8] dark:bg-[#1a1f23]">
+            <div class="l-stage relative w-full rounded-xl overflow-hidden border border-slate-200 dark:border-[#3b444c] shadow-inner bg-white dark:bg-[#171b1f]" style="--hm:450px;--hd:480px">
               <canvas id="va-motion-canvas" width="760" height="240" class="block w-full h-full" style="width: 100%; height: 100%; display: block;"></canvas>
             </div>${motionNote('11-3')}
-            <div class="mt-3 flex flex-wrap items-center gap-5 text-xs text-slate-600 dark:text-[#b5cdc9] px-1">
+            <div class="mt-3 flex flex-wrap items-center gap-5 text-xs text-slate-600 dark:text-[#bcc5cb] px-1">
               <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
                 <input type="checkbox" ${motion3State.showV ? 'checked' : ''} onchange="toggleMotion3Curve('showV', this.checked)" class="accent-violet-600 rounded" />
                 <span class="w-3 h-1 rounded-full bg-violet-600 dark:bg-violet-400"></span>Vectơ vận tốc $\\vec{v}$ (đổi chiều tại hai biên)
@@ -2851,18 +3005,18 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
             </div>
           </div>
 
-          <div class="p-5 grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-slate-100 dark:border-[#2a4f4b] bg-white dark:bg-[#122b29]">
-            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#17342f] border border-slate-200/70 dark:border-[#2a4a46]">
+          <div class="p-5 grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-slate-100 dark:border-[#3b444c] bg-white dark:bg-[#1f2429]">
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#2a3138] border border-slate-200/70 dark:border-[#3b444c]">
               <div class="flex justify-between text-xs font-semibold mb-2">
-                <span class="text-slate-700 dark:text-[#e6f5f2]">Biên độ $A$</span>
+                <span class="text-slate-700 dark:text-[#e8ebed]">Biên độ $A$</span>
                 <span id="val-m3-amp" class="text-blue-600 dark:text-[#5fd6c8] font-bold">${motion3State.A.toFixed(1)} cm</span>
               </div>
               <input type="range" min="2" max="8" step="0.5" value="${motion3State.A}" oninput="updateMotion3Param('A', this.value)" class="w-full accent-blue-600 dark:accent-sky-400 cursor-pointer" />
             </div>
 
-            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#17342f] border border-slate-200/70 dark:border-[#2a4a46]">
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#2a3138] border border-slate-200/70 dark:border-[#3b444c]">
               <div class="flex justify-between text-xs font-semibold mb-2">
-                <span class="text-slate-700 dark:text-[#e6f5f2]">Tần số góc $\\omega$</span>
+                <span class="text-slate-700 dark:text-[#e8ebed]">Tần số góc $\\omega$</span>
                 <span id="val-m3-omega" class="text-blue-600 dark:text-[#5fd6c8] font-bold">${motion3State.omega.toFixed(1)} rad/s</span>
               </div>
               <input type="range" min="1.5" max="5.0" step="0.5" value="${motion3State.omega}" oninput="updateMotion3Param('omega', this.value)" class="w-full accent-blue-600 dark:accent-sky-400 cursor-pointer" />
@@ -3025,34 +3179,34 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
             </div>
           </div>
 
-          <div class="p-4 sm:p-5 bg-[#f7faf9] dark:bg-[#0f2523]">
-            <div class="l-stage relative w-full rounded-xl overflow-hidden border border-slate-200 dark:border-[#2a4f4b] shadow-inner bg-white dark:bg-[#0f2624]" style="--hm:420px;--hd:440px">
+          <div class="p-4 sm:p-5 bg-[#f6f7f8] dark:bg-[#1a1f23]">
+            <div class="l-stage relative w-full rounded-xl overflow-hidden border border-slate-200 dark:border-[#3b444c] shadow-inner bg-white dark:bg-[#171b1f]" style="--hm:420px;--hd:440px">
               <canvas id="energy-motion-canvas" width="760" height="310" class="block w-full h-full" style="width: 100%; height: 100%; display: block;"></canvas>
             </div>${motionNote('11-5')}
-            <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-600 dark:text-[#b5cdc9] px-1">
+            <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-600 dark:text-[#bcc5cb] px-1">
             </div>
           </div>
 
-          <div class="p-5 grid grid-cols-1 md:grid-cols-3 gap-4 border-t border-slate-100 dark:border-[#2a4f4b] bg-white dark:bg-[#122b29]">
-            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#17342f] border border-slate-200/70 dark:border-[#2a4a46]">
+          <div class="p-5 grid grid-cols-1 md:grid-cols-3 gap-4 border-t border-slate-100 dark:border-[#3b444c] bg-white dark:bg-[#1f2429]">
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#2a3138] border border-slate-200/70 dark:border-[#3b444c]">
               <div class="flex justify-between text-xs font-semibold mb-2">
-                <span class="text-slate-700 dark:text-[#e6f5f2]">Biên độ $A$</span>
+                <span class="text-slate-700 dark:text-[#e8ebed]">Biên độ $A$</span>
                 <span id="val-m5-amp" class="text-blue-600 dark:text-[#5fd6c8] font-bold">${motion5State.A.toFixed(1)} cm</span>
               </div>
               <input type="range" min="3" max="10" step="0.5" value="${motion5State.A}" oninput="updateMotion5Param('A', this.value)" class="w-full accent-blue-600 cursor-pointer" />
             </div>
 
-            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#17342f] border border-slate-200/70 dark:border-[#2a4a46]">
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#2a3138] border border-slate-200/70 dark:border-[#3b444c]">
               <div class="flex justify-between text-xs font-semibold mb-2">
-                <span class="text-slate-700 dark:text-[#e6f5f2]">Độ cứng lò xo $k$</span>
-                <span id="val-m5-k" class="text-amber-600 dark:text-amber-400 font-bold">${motion5State.k} N/m</span>
+                <span class="text-slate-700 dark:text-[#e8ebed]">Độ cứng lò xo $k$</span>
+                <span id="val-m5-k" class="text-amber-800 dark:text-amber-400 font-bold">${motion5State.k} N/m</span>
               </div>
               <input type="range" min="10" max="60" step="5" value="${motion5State.k}" oninput="updateMotion5Param('k', this.value)" class="w-full accent-amber-500 cursor-pointer" />
             </div>
 
-            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#17342f] border border-slate-200/70 dark:border-[#2a4a46]">
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#2a3138] border border-slate-200/70 dark:border-[#3b444c]">
               <div class="flex justify-between text-xs font-semibold mb-2">
-                <span class="text-slate-700 dark:text-[#e6f5f2]">Khối lượng $m$</span>
+                <span class="text-slate-700 dark:text-[#e8ebed]">Khối lượng $m$</span>
                 <span id="val-m5-m" class="text-violet-600 dark:text-violet-400 font-bold">${motion5State.m.toFixed(1)} kg</span>
               </div>
               <input type="range" min="0.2" max="1.2" step="0.1" value="${motion5State.m}" oninput="updateMotion5Param('m', this.value)" class="w-full accent-violet-600 cursor-pointer" />
@@ -3204,14 +3358,14 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
             </div>
           </div>
 
-          <div class="p-4 sm:p-5 bg-[#f7faf9] dark:bg-[#0f2523]">
-            <div class="l-stage relative w-full rounded-xl overflow-hidden border border-slate-200 dark:border-[#2a4f4b] shadow-inner bg-white dark:bg-[#0f2624]" style="--hm:310px;--hd:350px">
+          <div class="p-4 sm:p-5 bg-[#f6f7f8] dark:bg-[#1a1f23]">
+            <div class="l-stage relative w-full rounded-xl overflow-hidden border border-slate-200 dark:border-[#3b444c] shadow-inner bg-white dark:bg-[#171b1f]" style="--hm:310px;--hd:350px">
               <canvas id="damped-motion-canvas" width="760" height="315" class="block w-full h-full" style="width: 100%; height: 100%; display: block;"></canvas>
             </div>${motionNote('11-6')}
 
             ${!isDamped ? `
               <div class="mt-3 flex flex-wrap items-center justify-between gap-2 px-1">
-                <div class="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-slate-600 dark:text-[#b5cdc9]">
+                <div class="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-slate-600 dark:text-[#bcc5cb]">
                 </div>
                 <div class="flex flex-wrap gap-1.5">
                   <button type="button" onclick="setMotion6ResPreset(0.50)" class="px-2.5 py-1 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-blue-400 transition">Trước cộng hưởng (0,50 Hz)</button>
@@ -3220,17 +3374,17 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
                 </div>
               </div>
             ` : `
-              <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-slate-600 dark:text-[#b5cdc9] px-1">
+              <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-slate-600 dark:text-[#bcc5cb] px-1">
               </div>
             `}
           </div>
 
-          <div class="p-5 grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-slate-100 dark:border-[#2a4f4b] bg-white dark:bg-[#122b29]">
+          <div class="p-5 grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-slate-100 dark:border-[#3b444c] bg-white dark:bg-[#1f2429]">
             ${isDamped ? `
-              <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#17342f] border border-slate-200/70 dark:border-[#2a4a46]">
+              <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#2a3138] border border-slate-200/70 dark:border-[#3b444c]">
                 <div class="flex justify-between text-xs font-semibold mb-2">
-                  <span class="text-slate-700 dark:text-[#e6f5f2]">Hệ số cản môi trường $\\beta$</span>
-                  <span id="val-m6-beta" class="text-rose-600 dark:text-rose-400 font-bold">${motion6State.beta.toFixed(2)} ( ${motion6State.beta < 0.2 ? 'Không khí' : motion6State.beta < 0.5 ? 'Nước' : 'Dầu nhớt'} )</span>
+                  <span class="text-slate-700 dark:text-[#e8ebed]">Hệ số cản môi trường $\\beta$</span>
+                  <span id="val-m6-beta" class="text-rose-700 dark:text-rose-400 font-bold">${motion6State.beta.toFixed(2)} ( ${motion6State.beta < 0.2 ? 'Không khí' : motion6State.beta < 0.5 ? 'Nước' : 'Dầu nhớt'} )</span>
                 </div>
                 <input type="range" min="0.05" max="0.85" step="0.05" value="${motion6State.beta}" oninput="updateMotion6Param('beta', this.value)" class="w-full accent-rose-500 cursor-pointer" />
               </div>
@@ -3238,18 +3392,18 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
                 <div>Lực cản môi trường càng lớn thì biên độ $A(t)$ và cơ năng giảm càng nhanh, dao động tắt càng sớm.</div>
               </div>
             ` : `
-              <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#17342f] border border-slate-200/70 dark:border-[#2a4a46]">
+              <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#2a3138] border border-slate-200/70 dark:border-[#3b444c]">
                 <div class="flex justify-between text-xs font-semibold mb-2">
-                  <span class="text-slate-700 dark:text-[#e6f5f2]">Tần số ngoại lực $f$ (riêng $f_0 = 1.0\\text{ Hz}$)</span>
+                  <span class="text-slate-700 dark:text-[#e8ebed]">Tần số ngoại lực $f$ (riêng $f_0 = 1.0\\text{ Hz}$)</span>
                   <span id="val-m6-fdrive" class="text-blue-600 dark:text-[#5fd6c8] font-bold">${motion6State.fDrive.toFixed(2)} Hz</span>
                 </div>
                 <input id="input-m6-fdrive" type="range" min="0.20" max="2.00" step="0.05" value="${motion6State.fDrive}" oninput="updateMotion6Param('fDrive', this.value)" class="w-full accent-blue-600 cursor-pointer" />
               </div>
 
-              <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#17342f] border border-slate-200/70 dark:border-[#2a4a46]">
+              <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#2a3138] border border-slate-200/70 dark:border-[#3b444c]">
                 <div class="flex justify-between text-xs font-semibold mb-2">
-                  <span class="text-slate-700 dark:text-[#e6f5f2]">Lực cản môi trường</span>
-                  <span id="val-m6-dres" class="text-amber-600 dark:text-amber-400 font-bold">${motion6State.dampingRes < 0.18 ? 'Nhỏ (đỉnh nhọn)' : motion6State.dampingRes < 0.32 ? 'Trung bình' : 'Lớn (đỉnh tù)'}</span>
+                  <span class="text-slate-700 dark:text-[#e8ebed]">Lực cản môi trường</span>
+                  <span id="val-m6-dres" class="text-amber-800 dark:text-amber-400 font-bold">${motion6State.dampingRes < 0.18 ? 'Nhỏ (đỉnh nhọn)' : motion6State.dampingRes < 0.32 ? 'Trung bình' : 'Lớn (đỉnh tù)'}</span>
                 </div>
                 <input type="range" min="0.10" max="0.45" step="0.05" value="${motion6State.dampingRes}" oninput="updateMotion6Param('dampingRes', this.value)" class="w-full accent-amber-500 cursor-pointer" />
               </div>
@@ -3460,37 +3614,37 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
           </div>
 
           <!-- Responsive Canvas Wrapper -->
-          <div class="p-4 sm:p-5 bg-[#f7faf9] dark:bg-[#0f2523]">
-            <div class="l-stage relative w-full rounded-xl overflow-hidden border border-slate-200 dark:border-[#2a4f4b] shadow-inner bg-white dark:bg-[#0f2624]" style="--hm:300px;--hd:330px">
+          <div class="p-4 sm:p-5 bg-[#f6f7f8] dark:bg-[#1a1f23]">
+            <div class="l-stage relative w-full rounded-xl overflow-hidden border border-slate-200 dark:border-[#3b444c] shadow-inner bg-white dark:bg-[#171b1f]" style="--hm:300px;--hd:330px">
               <canvas id="wave-motion-canvas" width="760" height="290" class="block w-full h-full" style="width: 100%; height: 100%; display: block;"></canvas>
             </div>${motionNote('11-8')}
 
             <!-- Color Legend -->
-            <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-600 dark:text-[#b5cdc9] px-1">
+            <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-600 dark:text-[#bcc5cb] px-1">
             </div>
           </div>
 
           <!-- Controls & Live Readouts -->
-          <div class="p-5 grid grid-cols-1 md:grid-cols-3 gap-4 border-t border-slate-100 dark:border-[#2a4f4b] bg-white dark:bg-[#122b29]">
-            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#17342f] border border-slate-200/70 dark:border-[#2a4a46]">
+          <div class="p-5 grid grid-cols-1 md:grid-cols-3 gap-4 border-t border-slate-100 dark:border-[#3b444c] bg-white dark:bg-[#1f2429]">
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#2a3138] border border-slate-200/70 dark:border-[#3b444c]">
               <div class="flex justify-between text-xs font-semibold mb-2">
-                <span class="text-slate-700 dark:text-[#e6f5f2]">Biên độ $A$</span>
+                <span class="text-slate-700 dark:text-[#e8ebed]">Biên độ $A$</span>
                 <span id="val-amp" class="text-blue-600 dark:text-[#5fd6c8] font-bold">${(motionState.A / 10).toFixed(1)} cm</span>
               </div>
               <input type="range" min="18" max="76" step="2" value="${motionState.A}" oninput="updateMotionParam('A', this.value)" class="w-full accent-blue-600 dark:accent-sky-400 cursor-pointer" />
             </div>
 
-            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#17342f] border border-slate-200/70 dark:border-[#2a4a46]">
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#2a3138] border border-slate-200/70 dark:border-[#3b444c]">
               <div class="flex justify-between text-xs font-semibold mb-2">
-                <span class="text-slate-700 dark:text-[#e6f5f2]">Tần số $f$</span>
+                <span class="text-slate-700 dark:text-[#e8ebed]">Tần số $f$</span>
                 <span id="val-freq" class="text-blue-600 dark:text-[#5fd6c8] font-bold">${motionState.f.toFixed(2)} Hz</span>
               </div>
               <input type="range" min="0.25" max="1.60" step="0.05" value="${motionState.f}" oninput="updateMotionParam('f', this.value)" class="w-full accent-blue-600 dark:accent-sky-400 cursor-pointer" />
             </div>
 
-            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#17342f] border border-slate-200/70 dark:border-[#2a4a46]">
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#2a3138] border border-slate-200/70 dark:border-[#3b444c]">
               <div class="flex justify-between text-xs font-semibold mb-2">
-                <span class="text-slate-700 dark:text-[#e6f5f2]">Tốc độ truyền $v$</span>
+                <span class="text-slate-700 dark:text-[#e8ebed]">Tốc độ truyền $v$</span>
                 <span id="val-speed" class="text-blue-600 dark:text-[#5fd6c8] font-bold">${(motionState.v / 10).toFixed(1)} cm/s</span>
               </div>
               <input type="range" min="80" max="260" step="10" value="${motionState.v}" oninput="updateMotionParam('v', this.value)" class="w-full accent-blue-600 dark:accent-sky-400 cursor-pointer" />
@@ -3499,7 +3653,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
             <div class="md:col-span-3 flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-blue-50/70 dark:bg-sky-500/10 border border-blue-100 dark:border-sky-500/20 text-xs sm:text-sm">
               <div>Chu kì: <strong id="val-period" class="text-blue-700 dark:text-sky-300">T = ${T} s</strong></div>
               <div>Bước sóng: <strong id="val-lambda" class="text-violet-700 dark:text-violet-300">λ = ${(lamPx / 10).toFixed(1)} cm</strong></div>
-              <div class="text-slate-600 dark:text-[#b5cdc9]">Hệ thức liên hệ: $\\lambda = v \\cdot T = \\frac{v}{f}$</div>
+              <div class="text-slate-600 dark:text-[#bcc5cb]">Hệ thức liên hệ: $\\lambda = v \\cdot T = \\frac{v}{f}$</div>
             </div>
           </div>
         </div>
@@ -3677,26 +3831,26 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
             </div>
           </div>
 
-          <div class="p-4 sm:p-5 bg-[#f7faf9] dark:bg-[#0f2523]">
-            <div class="l-stage relative w-full rounded-xl overflow-hidden border border-slate-200 dark:border-[#2a4f4b] shadow-inner bg-white dark:bg-[#0f2624]" style="--hm:390px;--hd:420px">
+          <div class="p-4 sm:p-5 bg-[#f6f7f8] dark:bg-[#1a1f23]">
+            <div class="l-stage relative w-full rounded-xl overflow-hidden border border-slate-200 dark:border-[#3b444c] shadow-inner bg-white dark:bg-[#171b1f]" style="--hm:390px;--hd:420px">
               <canvas id="trans-long-canvas" width="760" height="340" class="block w-full h-full" style="width: 100%; height: 100%; display: block;"></canvas>
             </div>${motionNote('11-9')}
-            <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-600 dark:text-[#b5cdc9] px-1">
+            <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-600 dark:text-[#bcc5cb] px-1">
             </div>
           </div>
 
-          <div class="p-5 grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-slate-100 dark:border-[#2a4f4b] bg-white dark:bg-[#122b29]">
-            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#17342f] border border-slate-200/70 dark:border-[#2a4a46]">
+          <div class="p-5 grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-slate-100 dark:border-[#3b444c] bg-white dark:bg-[#1f2429]">
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#2a3138] border border-slate-200/70 dark:border-[#3b444c]">
               <div class="flex justify-between text-xs font-semibold mb-2">
-                <span class="text-slate-700 dark:text-[#e6f5f2]">Biên độ dao động $A$</span>
+                <span class="text-slate-700 dark:text-[#e8ebed]">Biên độ dao động $A$</span>
                 <span id="val-m9-amp" class="text-blue-600 dark:text-[#5fd6c8] font-bold">${(motion9State.A / 10).toFixed(1)} cm</span>
               </div>
               <input type="range" min="12" max="34" step="2" value="${motion9State.A}" oninput="updateMotion9Param('A', this.value)" class="w-full accent-blue-600 cursor-pointer" />
             </div>
 
-            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#17342f] border border-slate-200/70 dark:border-[#2a4a46]">
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#2a3138] border border-slate-200/70 dark:border-[#3b444c]">
               <div class="flex justify-between text-xs font-semibold mb-2">
-                <span class="text-slate-700 dark:text-[#e6f5f2]">Tần số sóng $f$</span>
+                <span class="text-slate-700 dark:text-[#e8ebed]">Tần số sóng $f$</span>
                 <span id="val-m9-freq" class="text-teal-600 dark:text-teal-400 font-bold">${motion9State.f.toFixed(2)} Hz</span>
               </div>
               <input type="range" min="0.40" max="1.00" step="0.05" value="${motion9State.f}" oninput="updateMotion9Param('f', this.value)" class="w-full accent-teal-600 cursor-pointer" />
@@ -3728,7 +3882,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
           </div>
 
           <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm">
-            <h3 class="font-bold text-amber-700 dark:text-amber-400 text-base mb-2">3. Sự truyền năng lượng sóng</h3>
+            <h3 class="font-bold text-amber-800 dark:text-amber-400 text-base mb-2">3. Sự truyền năng lượng sóng</h3>
             <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
               Mọi sóng cơ đều mang theo <strong>năng lượng</strong> truyền từ nguồn đến các điểm trong môi trường mà <strong>không mang theo vật chất</strong>. Sóng truyền đi càng xa thì năng lượng truyền qua một đơn vị diện tích càng giảm.
             </p>
@@ -3843,12 +3997,12 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
             </div>
           </div>
 
-          <div class="p-4 sm:p-5 bg-[#f7faf9] dark:bg-[#0f2523]">
-            <div class="l-stage relative w-full rounded-xl overflow-hidden border border-slate-200 dark:border-[#2a4f4b] shadow-inner bg-white dark:bg-[#0f2624]" style="--hm:290px;--hd:360px">
+          <div class="p-4 sm:p-5 bg-[#f6f7f8] dark:bg-[#1a1f23]">
+            <div class="l-stage relative w-full rounded-xl overflow-hidden border border-slate-200 dark:border-[#3b444c] shadow-inner bg-white dark:bg-[#171b1f]" style="--hm:290px;--hd:360px">
               <canvas id="em-wave-canvas" width="760" height="300" class="block w-full h-full" style="width: 100%; height: 100%; display: block;"></canvas>
             </div>${motionNote('11-11')}
 
-            <div class="mt-3 flex flex-wrap items-center gap-5 text-xs text-slate-600 dark:text-[#b5cdc9] px-1">
+            <div class="mt-3 flex flex-wrap items-center gap-5 text-xs text-slate-600 dark:text-[#bcc5cb] px-1">
               <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
                 <input type="checkbox" ${motion11State.showE ? 'checked' : ''} onchange="toggleMotion11Comp('showE', this.checked)" class="accent-blue-600 rounded" />
                 <span class="w-3 h-1 rounded-full bg-[#0b8a82] dark:bg-[#5fd6c8]"></span>Vectơ cường độ điện trường $\\vec{E}$ (dao động thẳng đứng)
@@ -3861,13 +4015,13 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
           </div>
 
           <!-- Interactive EM Spectrum Selector -->
-          <div class="p-5 space-y-3 border-t border-slate-100 dark:border-[#2a4f4b] bg-white dark:bg-[#122b29]">
+          <div class="p-5 space-y-3 border-t border-slate-100 dark:border-[#3b444c] bg-white dark:bg-[#1f2429]">
             <div class="text-xs font-bold  tracking-wider text-slate-500 dark:text-slate-400">Chọn vùng trong Thang sóng điện từ (Bước sóng $\\lambda$ giảm dần →):</div>
             <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
               ${EM_SPECTRUM_BANDS.map((b, idx) => {
                 const active = motion11State.bandIndex === idx;
                 return `
-                  <button onclick="selectEmBand(${idx})" class="p-2.5 rounded-xl text-left border transition ${active ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-slate-50 dark:bg-[#17342f] border-slate-200 dark:border-[#2a4a46] text-slate-700 dark:text-slate-200 hover:border-blue-400'}">
+                  <button onclick="selectEmBand(${idx})" class="p-2.5 rounded-xl text-left border transition ${active ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-slate-50 dark:bg-[#2a3138] border-slate-200 dark:border-[#3b444c] text-slate-700 dark:text-slate-200 hover:border-blue-400'}">
                     <div class="text-xs font-bold leading-snug">${b.name}</div>
                     <div class="text-xs mt-1 ${active ? 'text-blue-100' : 'text-slate-500 dark:text-slate-400'}">${b.lambda}</div>
                   </button>
@@ -4013,12 +4167,12 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
             </div>
           </div>
 
-          <div class="p-4 sm:p-5 bg-[#f7faf9] dark:bg-[#0f2523]">
-            <div class="l-stage relative w-full rounded-xl overflow-hidden border border-slate-200 dark:border-[#2a4f4b] shadow-inner bg-white dark:bg-[#0f2624] select-none" style="--hm:590px;--hd:400px">
+          <div class="p-4 sm:p-5 bg-[#f6f7f8] dark:bg-[#1a1f23]">
+            <div class="l-stage relative w-full rounded-xl overflow-hidden border border-slate-200 dark:border-[#3b444c] shadow-inner bg-white dark:bg-[#171b1f] select-none" style="--hm:590px;--hd:400px">
               <canvas id="interference-canvas" width="760" height="320" class="block w-full h-full cursor-pointer touch-none" style="width: 100%; height: 100%; display: block;"></canvas>
             </div>${motionNote('11-12')}
 
-            <div class="mt-3 flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-slate-600 dark:text-[#b5cdc9]">
+            <div class="mt-3 flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-slate-600 dark:text-[#bcc5cb]">
               <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
                 <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
                   <input type="checkbox" ${motion12State.showWavefronts ? 'checked' : ''} onchange="toggleMotion12Layer('showWavefronts', this.checked)" class="accent-blue-600 rounded" />
@@ -4042,18 +4196,18 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
             </div>
           </div>
 
-          <div class="p-5 grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-slate-100 dark:border-[#2a4f4b] bg-white dark:bg-[#122b29]">
-            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#17342f] border border-slate-200/70 dark:border-[#2a4a46]">
+          <div class="p-5 grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-slate-100 dark:border-[#3b444c] bg-white dark:bg-[#1f2429]">
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#2a3138] border border-slate-200/70 dark:border-[#3b444c]">
               <div class="flex justify-between text-xs font-semibold mb-2">
-                <span class="text-slate-700 dark:text-[#e6f5f2]">Bước sóng $\\lambda$</span>
+                <span class="text-slate-700 dark:text-[#e8ebed]">Bước sóng $\\lambda$</span>
                 <span id="val-m12-lam" class="text-blue-600 dark:text-[#5fd6c8] font-bold">${(motion12State.lambdaPx / 10).toFixed(1)} cm</span>
               </div>
               <input type="range" min="32" max="64" step="2" value="${motion12State.lambdaPx}" oninput="updateMotion12Param('lambdaPx', this.value)" class="w-full accent-blue-600 cursor-pointer" />
             </div>
 
-            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#17342f] border border-slate-200/70 dark:border-[#2a4a46]">
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#2a3138] border border-slate-200/70 dark:border-[#3b444c]">
               <div class="flex justify-between text-xs font-semibold mb-2">
-                <span class="text-slate-700 dark:text-[#e6f5f2]">Khoảng cách hai nguồn $S_1 S_2$</span>
+                <span class="text-slate-700 dark:text-[#e8ebed]">Khoảng cách hai nguồn $S_1 S_2$</span>
                 <span id="val-m12-sep" class="text-teal-600 dark:text-teal-400 font-bold">${(motion12State.sourceSepPx / 10).toFixed(1)} cm</span>
               </div>
               <input type="range" min="90" max="210" step="10" value="${motion12State.sourceSepPx}" oninput="updateMotion12Param('sourceSepPx', this.value)" class="w-full accent-teal-600 cursor-pointer" />
@@ -4280,12 +4434,12 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
             </div>
           </div>
 
-          <div class="p-4 sm:p-5 bg-[#f7faf9] dark:bg-[#0f2523]">
-            <div class="l-stage relative w-full rounded-xl overflow-hidden border border-slate-200 dark:border-[#2a4f4b] shadow-inner bg-white dark:bg-[#0f2624]" style="--hm:290px;--hd:330px">
+          <div class="p-4 sm:p-5 bg-[#f6f7f8] dark:bg-[#1a1f23]">
+            <div class="l-stage relative w-full rounded-xl overflow-hidden border border-slate-200 dark:border-[#3b444c] shadow-inner bg-white dark:bg-[#171b1f]" style="--hm:290px;--hd:330px">
               <canvas id="standing-wave-canvas" width="760" height="290" class="block w-full h-full" style="width: 100%; height: 100%; display: block;"></canvas>
             </div>${motionNote('11-13')}
 
-            <div class="mt-3 flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-slate-600 dark:text-[#b5cdc9]">
+            <div class="mt-3 flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-slate-600 dark:text-[#bcc5cb]">
               <div class="flex flex-wrap items-center gap-x-5 gap-y-1.5">
                 <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
                   <input type="checkbox" ${motion13State.showComponents ? 'checked' : ''} onchange="toggleMotion13Components(this.checked)" class="accent-amber-500 rounded" />
@@ -4295,10 +4449,10 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
             </div>
           </div>
 
-          <div class="p-5 grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-slate-100 dark:border-[#2a4f4b] bg-white dark:bg-[#122b29]">
-            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#17342f] border border-slate-200/70 dark:border-[#2a4a46]">
+          <div class="p-5 grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-slate-100 dark:border-[#3b444c] bg-white dark:bg-[#1f2429]">
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#2a3138] border border-slate-200/70 dark:border-[#3b444c]">
               <div class="flex justify-between text-xs font-semibold mb-2">
-                <span class="text-slate-700 dark:text-[#e6f5f2]">Số bụng sóng</span>
+                <span class="text-slate-700 dark:text-[#e8ebed]">Số bụng sóng</span>
                 <span class="text-blue-600 dark:text-[#5fd6c8] font-bold">${k}</span>
               </div>
               <input type="range" min="1" max="5" step="1" value="${k}" oninput="updateMotion13K(this.value)" class="w-full accent-blue-600 cursor-pointer" />
@@ -4338,7 +4492,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
           </div>
 
           <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm">
-            <h3 class="font-bold text-amber-700 dark:text-amber-400 text-base mb-2">3. Một đầu cố định, một đầu tự do</h3>
+            <h3 class="font-bold text-amber-800 dark:text-amber-400 text-base mb-2">3. Một đầu cố định, một đầu tự do</h3>
             <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
               Chiều dài dây bằng một số lẻ lần một phần tư bước sóng:
             </p>
@@ -4435,38 +4589,35 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
             <button class="l-btn ghost" onclick="this.disabled = true; loadBootstrapFromSupabase()">Kiểm tra lại</button>
           </main>`;
       }
-      const rows = exams.map(ex => {
-        const subs = examSubmissions(ex.id);
-        const draft = loadDraft(ex.id);
-        return { ex, subs, draft, order: draft ? 0 : subs.length ? 2 : 1 };
-      }).sort((a, b) => a.order - b.order);
-
+      const rows = examRows(exams);
+      const row = ({ ex, subs, draft }) => {
+        const ratio = s => s.score / (s.maxScore || 1);
+        const best = subs.reduce((a, s) => (!a || ratio(s) > ratio(a) ? s : a), null);
+        return `
+          <section class="l-ex">
+            <h2>${escapeHtml(ex.title)}</h2>
+            <div class="l-act l-row">
+              ${subs.length ? `<a class="l-btn ghost" href="#xem/${subs[0].id}">Xem lại</a>` : ''}
+              <button class="l-btn ${subs.length && !draft ? 'ghost' : ''}" data-exam="${escapeHtml(ex.id)}">${draft ? 'Làm tiếp' : subs.length ? 'Làm lại' : 'Bắt đầu'}</button>
+            </div>
+            <p class="l-mut">${examSize(ex)}</p>
+            ${draft ? `<p class="l-state" style="color:var(--flag)">Đang làm dở, còn ${formatTime(draft.secondsLeft)}</p>` : ''}
+            ${best ? `<p class="l-state"><span style="color:var(--ok)">Cao nhất ${score10(best.score, best.maxScore)}/10</span> <span class="l-mut">(${fmtNum(best.score)}/${fmtNum(best.maxScore)} điểm gốc)</span></p>` : ''}
+            ${subs.some(s => STATE.pending.includes(s.id)) ? '<p class="l-mut" style="color:var(--flag)">Phần tự luận đang chờ thầy cô chấm, điểm trên chưa gồm tự luận.</p>' : ''}
+            ${subs.length > 1 ? `
+              <details>
+                <summary>Đã làm ${subs.length} lần</summary>
+                ${subs.map(s => `<a class="l-sub" href="#xem/${s.id}">${escapeHtml(s.submittedAt)}: ${score10(s.score, s.maxScore)}/10</a>`).join('')}
+              </details>` : ''}
+          </section>`;
+      };
+      const group = (title, list) => list.length ? `<h2 class="l-group">${title}</h2><div class="l-list">${list.map(row).join('')}</div>` : '';
       return `
         <main class="l-page">
           <h1 class="l-h1">Bài tập của em</h1>
-          ${rows.map(({ ex, subs, draft }) => {
-            const ratio = s => s.score / (s.maxScore || 1);
-            const best = subs.reduce((a, s) => (!a || ratio(s) > ratio(a) ? s : a), null);
-            const done = best
-              ? `<span style="color:var(--ok)">Đã làm, cao nhất ${score10(best.score, best.maxScore)}/10</span> <span class="l-mut">(${fmtNum(best.score)}/${fmtNum(best.maxScore)} điểm gốc)</span>`
-              : 'Chưa làm';
-            return `
-              <section class="l-ex">
-                <h2>${escapeHtml(ex.title)}</h2>
-                <div class="l-act l-row">
-                  ${subs.length ? `<a class="l-btn ghost" href="#xem/${subs[0].id}">Xem lại</a>` : ''}
-                  <button class="l-btn ${subs.length && !draft ? 'ghost' : ''}" data-exam="${escapeHtml(ex.id)}">${draft ? 'Làm tiếp' : subs.length ? 'Làm lại' : 'Bắt đầu'}</button>
-                </div>
-                <p class="l-mut">${examQuestions(ex).length} câu, ${ex.durationMinutes || 30} phút</p>
-                <p class="l-state">${draft ? `<span style="color:var(--flag)">Đang làm dở, còn ${formatTime(draft.secondsLeft)}</span>` : done}</p>
-                ${subs.some(s => STATE.pending.includes(s.id)) ? '<p class="l-mut" style="color:var(--flag)">Phần tự luận đang chờ thầy cô chấm, điểm trên chưa gồm tự luận.</p>' : ''}
-                ${subs.length > 1 ? `
-                  <details>
-                    <summary>Đã làm ${subs.length} lần</summary>
-                    ${subs.map(s => `<a class="l-sub" href="#xem/${s.id}">${escapeHtml(s.submittedAt)}: ${score10(s.score, s.maxScore)}/10</a>`).join('')}
-                  </details>` : ''}
-              </section>`;
-          }).join('')}
+          ${group('Đang làm dở', rows.filter(r => r.draft))}
+          ${group('Chưa làm', rows.filter(r => !r.draft && !r.subs.length))}
+          ${group('Đã làm', rows.filter(r => !r.draft && r.subs.length))}
         </main>
       `;
     }
@@ -4657,7 +4808,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
       }).join('');
 
       return `
-        <div class="my-3 p-3 rounded-xl bg-white dark:bg-[#151922] border border-slate-200 dark:border-[#2a3140] block w-full max-w-[416px] overflow-x-auto text-slate-700 dark:text-slate-200">
+        <div class="my-3 p-3 rounded-xl bg-white dark:bg-[#171b1f] border border-slate-200 dark:border-[#3b444c] block w-full max-w-[416px] overflow-x-auto text-slate-700 dark:text-slate-200">
           <svg viewBox="0 0 ${W} ${H}" class="w-full max-w-[390px] h-auto select-none">
             ${legendSvg}
             ${gridAndTicks}
@@ -4707,6 +4858,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
             ${review && res ? `
               <section class="l-score">
                 <strong>${waiting ? 'Chờ chấm' : `${score10(res.score, res.maxScore)}/10`}</strong>
+                ${waveBar(res.score / res.maxScore)}
                 <span>${res.submittedAt ? `Nộp lúc ${escapeHtml(res.submittedAt)}<br>` : ''}Đúng ${right} trên ${qs.length} câu<br>${UI.practiceExam ? 'Lần luyện này không tính vào bảng điểm' : `${fmtNum(res.score)}/${fmtNum(res.maxScore)} điểm gốc`}${waiting ? '<br><strong>Điểm trên là phần trắc nghiệm. Thầy cô đang chấm tự luận</strong>' : ''}</span>
                 <span class="l-row">
                   ${autoWrong ? '<button class="l-btn" onclick="startPracticeWrong()">Làm lại câu sai</button>' : ''}
@@ -4731,6 +4883,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
           </main>
           <aside class="l-side">
             <strong data-progress></strong>
+            ${review ? '' : '<div data-wave></div>'}
             ${renderExamNav()}
           </aside>
         </div>
@@ -4894,6 +5047,29 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
     }
 
     // ---------- Mục 1: Đề và giao bài ----------
+    function renderAdminHome() {
+      const all = students();
+      const waiting = STATE.submissions.filter(s => STATE.pending.includes(s.id)).reverse();
+      const toAssign = STATE.exams.filter(ex => unassigned(ex).length);
+      const late = all.map(s => ({ s, todo: studentSummary(s).todo.length })).filter(x => x.todo).sort((a, b) => b.todo - a.todo);
+      const top = !all.length ? hero('Thêm học sinh đầu tiên', '', '<a class="l-btn" href="#hoc-sinh">Thêm học sinh</a>')
+        : !STATE.exams.length ? hero('Thêm đề đầu tiên', '', '<a class="l-btn" href="#them-de">Thêm đề</a>')
+        : waiting.length ? hero(`${waiting.length} bài tự luận chờ chấm`, `Lâu nhất là bài của ${escapeHtml(waiting[0].studentName)}`, `<a class="l-btn" href="#xem/${waiting[0].id}">Chấm bài</a>`)
+        : toAssign.length ? hero(`${toAssign.length} đề chưa giao đủ`, '', '<a class="l-btn" href="#de">Giao bài</a>')
+        : hero('Đã giao và chấm xong hết', '', '<a class="l-btn" href="#them-de">Thêm đề mới</a>');
+      return `
+        <main class="l-page wide">
+          <h1 class="l-h1">Hôm nay</h1>
+          ${top}
+          <div class="l-cols">
+            ${homeList('Vừa nộp', STATE.submissions.slice(0, 5).map(s => homeItem(`#xem/${s.id}`, escapeHtml(s.studentName), `${escapeHtml(s.examTitle || s.examId)}, ${escapeHtml(s.submittedAt)}`, STATE.pending.includes(s.id) ? '<small>Chờ chấm</small>' : score10(s.score, s.maxScore))))}
+            ${homeList('Đề chưa giao đủ', toAssign.slice(0, 5).map(ex => homeItem(`#de/${encodeURIComponent(ex.id)}`, escapeHtml(ex.title), `Khối ${ex.grade}, còn ${unassigned(ex).length} em chưa có đề`)))}
+            ${homeList('Còn đề chưa làm', late.slice(0, 5).map(({ s, todo }) => `
+              <button type="button" class="l-item" style="width:100%;text-align:left" data-id="${escapeHtml(s.id)}" onclick="openStudentResult(this.dataset.id)"><span>${escapeHtml(s.name)}<small>Khối ${s.grade}</small></span><strong>${todo} đề</strong>${ARROW}</button>`))}
+          </div>
+        </main>`;
+    }
+
     function renderAdminExams() {
       const list = STATE.exams.filter(e => UI.adminGrade === 'all' || e.grade === Number(UI.adminGrade));
       return `
@@ -4904,7 +5080,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
           </div>
           ${gradeFilter()}
           ${list.length === 0 ? `<p class="l-mut" style="padding:28px 0">${STATE.exams.length ? 'Khối này chưa có đề.' : 'Chưa có đề nào. Bấm "Thêm đề" để đưa đề đầu tiên lên.'}</p>` : ''}
-          ${list.map(ex => {
+          ${list.length ? '<div class="l-list">' : ''}${list.map(ex => {
             const all = students(ex.grade).length;
             const left = unassigned(ex).length;
             return `
@@ -4920,7 +5096,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
                   : left === all ? 'Chưa giao'
                   : `<span style="color:var(--flag)">Đã giao ${all - left} trên ${all} em, còn ${left} em chưa có đề</span>`}</p>
               </section>`;
-          }).join('')}
+          }).join('')}${list.length ? '</div>' : ''}
         </main>`;
     }
 
@@ -5722,7 +5898,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
             <input id="stu-search" class="l-field" style="flex:1 1 220px;width:auto" type="search" placeholder="Tìm tên hoặc tài khoản" aria-label="Tìm học sinh" value="${escapeHtml(UI.adminSearch)}" oninput="UI.adminSearch = this.value; filterStudents()" />
           </div>
           <p id="stu-count" class="l-mut" style="padding-top:14px" role="status"></p>
-          ${list.map(s => {
+          <div class="l-list" ${list.length ? '' : 'hidden'}>${list.map(s => {
             const miss = missingExams(s).length;
             return `
               <section class="l-ex" data-find="${escapeHtml(foldText(`${s.name} ${s.username}`))}">
@@ -5730,13 +5906,12 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
                 <div class="l-act l-row">
                   ${miss ? `<button class="l-btn ghost" data-id="${escapeHtml(s.id)}" onclick="assignAllToStudent(this.dataset.id)">Giao ${miss} đề còn thiếu</button>` : ''}
                   <button class="l-btn ghost" data-id="${escapeHtml(s.id)}" onclick="copyAccount(this.dataset.id)">Sao chép tài khoản</button>
-                  <button class="l-btn danger" data-id="${escapeHtml(s.id)}" onclick="confirmDeleteStudent(this.dataset.id)">Xóa</button>
+                  <button class="l-link" style="color:var(--bad)" data-id="${escapeHtml(s.id)}" aria-label="Xóa ${escapeHtml(s.name)}" onclick="confirmDeleteStudent(this.dataset.id)">Xóa</button>
                 </div>
-                <p class="l-mut">Khối ${s.grade}. Tài khoản <strong>${escapeHtml(s.username)}</strong></p>
-                <p class="l-mut">Mật khẩu <code>••••••</code>
+                <p class="l-mut">Khối ${s.grade}. Tài khoản <strong>${escapeHtml(s.username)}</strong>. Mật khẩu <code>••••••</code>
                   <button class="l-link" data-id="${escapeHtml(s.id)}" aria-label="Hiện mật khẩu của ${escapeHtml(s.name)}" onclick="toggleStudentPass(this)">Hiện</button></p>
               </section>`;
-          }).join('')}
+          }).join('')}</div>
         </main>`;
     }
 
@@ -5992,6 +6167,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
       const exam = UI.reviewExam;
       const res = UI.lastSubmissionResult;
       const qs = examQuestions(exam);
+      const next = [...STATE.submissions].reverse().find(s => STATE.pending.includes(s.id) && s.id !== UI.reviewSubmissionId);
       return `
         <div class="l-exam">
           <main>
@@ -6000,6 +6176,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
             <p class="l-mut">${escapeHtml(exam.title)}. Nộp lúc ${escapeHtml(res.submittedAt)}</p>
             <section class="l-score">
               <strong>${essayPending(exam, res) ? 'Chờ chấm' : `${score10(res.score, res.maxScore)}/10`}</strong>
+              ${waveBar(res.score / res.maxScore)}
               <span>Đúng ${qs.filter(x => questionRight(x, res)).length} trên ${qs.length} câu<br>${fmtNum(res.score)}/${fmtNum(res.maxScore)} điểm gốc${essayPending(exam, res) ? '<br><strong>Chưa gồm điểm tự luận</strong>' : ''}</span>
             </section>
             ${examChanged(exam, res) ? `<p class="l-notice">${EXAM_CHANGED}</p>` : ''}
@@ -6008,6 +6185,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
             ${(exam.part4 || []).length ? `
               <div class="l-row" style="padding-top:20px">
                 <button class="l-btn" onclick="saveEssayGrades()">${essayPending(exam, res) ? 'Lưu điểm tự luận' : 'Lưu lại điểm tự luận'}</button>
+                ${next && !essayPending(exam, res) ? `<a class="l-btn ghost" href="#xem/${next.id}">Chấm bài tiếp theo</a>` : ''}
               </div>` : ''}
           </main>
           <aside class="l-side"><strong data-progress></strong>${renderExamNav()}</aside>
@@ -6040,6 +6218,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
 
     // ---------- Khung trang và đổi mật khẩu ----------
     function renderAdminDashboard() {
+      if (UI.tab === 'home') return renderAdminHome();
       if (UI.tab === 'them-de') return renderAdminImport();
       if (UI.tab === 'bai-moi') return renderNewLesson();
       if (UI.tab === 'hoc-sinh') return renderAdminStudents();
@@ -7343,16 +7522,18 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
     function renderLessonBody(lessonId, grade) {
       const added = allLessons().find(ls => ls.id === lessonId && ls.file);
       if (added) return lessonFrame(`data-lesson="${added.id}"`, added.title);
-      if (lessonId === '11-1') return withMinis(renderLesson1Content(), '11-1') + lessonExtra('11-1');
-      if (lessonId === '11-2') return withMinis(renderLesson2Content(), '11-2') + lessonExtra('11-2');
-      if (lessonId === '11-3') return withMinis(renderLesson3Content(), '11-3') + lessonExtra('11-3');
-      if (lessonId === '11-5') return withMinis(renderLesson5Content(), '11-5') + lessonExtra('11-5');
-      if (lessonId === '11-6') return withMinis(renderLesson6Content(), '11-6') + lessonExtra('11-6');
-      if (lessonId === '11-8') return withMinis(renderLesson8Content(), '11-8') + lessonExtra('11-8');
-      if (lessonId === '11-9') return withMinis(renderLesson9Content(), '11-9') + lessonExtra('11-9');
-      if (lessonId === '11-11') return withMinis(renderLesson11Content(), '11-11') + lessonExtra('11-11');
-      if (lessonId === '11-12') return withMinis(renderLesson12Content(), '11-12') + lessonExtra('11-12');
-      if (lessonId === '11-13') return withMinis(renderLesson13Content(), '11-13') + lessonExtra('11-13');
+      const content = {
+        '11-1': renderLesson1Content, '11-2': renderLesson2Content, '11-3': renderLesson3Content,
+        '11-5': renderLesson5Content, '11-6': renderLesson6Content, '11-8': renderLesson8Content,
+        '11-9': renderLesson9Content, '11-11': renderLesson11Content, '11-12': renderLesson12Content,
+        '11-13': renderLesson13Content
+      }[lessonId];
+      if (content) {
+        // Mô phỏng đứng yên một bên, phần chữ bắt đầu từ "Quan sát gì?" cuộn bên kia
+        const html = withMinis(content(), lessonId) + lessonExtra(lessonId);
+        const head = html.indexOf('</h1>') + 5, text = html.indexOf('<section class="l-notice"');
+        return `${html.slice(0, head)}<div class="l-split"><div class="l-sim">${html.slice(head, text)}</div><div class="l-text">${html.slice(text)}</div></div>`;
+      }
       return renderPlaceholderLesson(grade);
     }
 
@@ -7384,7 +7565,7 @@ ${sample}`, 'Đã sao chép lời nhắc. Dán vào AI nhé.');
       } else {
         renderApp();
         // Đăng nhập xong trước khi có danh sách bài thêm thì vẽ lại mục lục
-        lessons.then(() => { if (getCurrentUser() && !UI.activeExamId && UI.tab === 'theory') applyRoute(); });
+        lessons.then(() => { if (getCurrentUser() && !UI.activeExamId && ['theory', 'home'].includes(UI.tab)) applyRoute(); });
       }
     }
 
